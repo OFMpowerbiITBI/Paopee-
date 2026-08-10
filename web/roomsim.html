@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>จำลองจัดห้อง — Paopee</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    .sm-wrap{padding:var(--space-6) 0 var(--space-9)}
+    .sm-top{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;margin-bottom:var(--space-4)}
+    .sm-top h1{font-size:26px;margin:0}
+    .sm-top p{color:var(--c-ink-2);font-size:14px;margin-top:4px}
+    .sm-rooms{display:flex;gap:var(--space-2);flex-wrap:wrap;margin-bottom:var(--space-5)}
+
+    .sm-main{display:grid;grid-template-columns:1fr 320px;gap:var(--space-5);align-items:start}
+
+    /* ---- stage ---- */
+    .sm-stage-card{padding:0;overflow:hidden}
+    .sm-stage{position:relative;aspect-ratio:16/10;overflow:hidden;touch-action:none;user-select:none;
+      background:
+        linear-gradient(180deg,#F3ECE0 0%,#F3ECE0 38%,#E7DCCB 38%,#DCCFB8 100%);}
+    .sm-stage .baseboard{position:absolute;left:0;right:0;top:38%;height:6px;background:rgba(27,42,74,.10)}
+    .sm-stage .rug{position:absolute;left:14%;right:14%;bottom:6%;height:34%;border-radius:50%/40%;
+      background:radial-gradient(ellipse at center,rgba(27,42,74,.10),rgba(27,42,74,.03) 70%,transparent);pointer-events:none}
+    .sm-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;
+      color:var(--c-ink-3);text-align:center;padding:var(--space-6);pointer-events:none}
+    .sm-hint .big{font-size:38px}
+
+    .sm-item{position:absolute;width:118px;background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--radius-md);
+      box-shadow:var(--shadow-md);cursor:grab;overflow:hidden}
+    .sm-item.dragging{cursor:grabbing;box-shadow:var(--shadow-lg);z-index:20;opacity:.96}
+    .sm-item .th{height:70px;background:var(--c-surface-2)}
+    .sm-item .th img{width:100%;height:100%;object-fit:cover;pointer-events:none}
+    .sm-item .cap{padding:6px 8px}
+    .sm-item .cap .nm{font-size:11px;line-height:1.3;color:var(--c-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .sm-item .cap .pr{font-size:12px;font-weight:700;color:var(--c-primary);margin-top:2px}
+    .sm-item .rm{position:absolute;top:4px;right:4px;width:22px;height:22px;border:0;border-radius:var(--radius-pill);
+      background:rgba(27,42,74,.75);color:#fff;font-size:14px;line-height:22px;text-align:center;cursor:pointer;padding:0}
+    .sm-item .rm:hover{background:var(--c-danger)}
+
+    /* ---- palette ---- */
+    .sm-palette{position:sticky;top:88px}
+    .sm-palette h3{font-size:15px;margin:0 0 var(--space-3)}
+    .sm-pal-list{display:flex;flex-direction:column;gap:var(--space-2);max-height:60vh;overflow:auto;padding-right:4px}
+    .sm-pal{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;padding:8px;border:1px solid var(--c-border);border-radius:var(--radius-sm);background:var(--c-surface)}
+    .sm-pal .th{width:46px;height:46px;border-radius:var(--radius-sm);overflow:hidden;background:var(--c-surface-2)}
+    .sm-pal .th img{width:100%;height:100%;object-fit:cover}
+    .sm-pal .nm{font-size:12px;line-height:1.3;color:var(--c-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .sm-pal .nm a{color:var(--c-ink)}
+    .sm-pal .pr{font-size:11px;color:var(--c-ink-3)}
+    .sm-pal .add{border:1px solid var(--c-primary);background:var(--c-surface);color:var(--c-primary);border-radius:var(--radius-pill);
+      width:30px;height:30px;font-size:18px;line-height:1;cursor:pointer;padding:0;flex:0 0 auto}
+    .sm-pal .add:hover{background:var(--c-primary);color:#fff}
+
+    /* ---- summary bar ---- */
+    .sm-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;
+      margin-top:var(--space-5);padding:var(--space-4) var(--space-5)}
+    .sm-bar .tot{font-size:14px;color:var(--c-ink-2)}
+    .sm-bar .tot b{color:var(--c-primary);font-size:22px;margin-left:8px}
+    .sm-bar .acts{display:flex;gap:var(--space-3);flex-wrap:wrap}
+    .sm-toast{background:#E3F0E8;color:var(--c-success);border-radius:var(--radius-sm);padding:12px 16px;font-weight:600;
+      margin-top:var(--space-4);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .sm-toast a{color:var(--c-primary);text-decoration:underline}
+
+    @media (max-width:860px){.sm-main{grid-template-columns:1fr}.sm-palette{position:static}.sm-pal-list{max-height:none}}
+  </style>
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="container">
+    <div class="sm-wrap">
+      <div class="sm-top">
+        <div><h1>✨ จำลองจัดห้อง</h1>
+          <p>เลือกห้อง → คลิกเฟอร์นิเจอร์เพื่อวางลงห้อง → ลากจัดตำแหน่ง แล้วเพิ่มทั้งชุดลงตะกร้าได้เลย</p></div>
+        <a class="btn btn-outline btn-sm" href="roomsim3d.html">📐 ลองแบบ 3 มิติตามขนาดจริง →</a>
+      </div>
+      <div class="sm-rooms" id="sm-rooms"></div>
+
+      <div class="sm-main">
+        <div class="card sm-stage-card">
+          <div class="sm-stage" id="stage">
+            <div class="baseboard"></div><div class="rug"></div>
+          </div>
+        </div>
+        <div class="sm-palette">
+          <div class="card" style="padding:var(--space-4)">
+            <h3 id="pal-title">เฟอร์นิเจอร์ในห้องนี้</h3>
+            <div class="sm-pal-list" id="palette"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card sm-bar">
+        <div class="tot">รวมในห้องจำลอง (<span id="sm-count">0</span> ชิ้น)<b id="sm-total">฿0</b></div>
+        <div class="acts">
+          <button class="btn btn-outline" id="sm-clear">ล้างห้อง</button>
+          <button class="btn btn-primary" id="sm-addcart">🛒 เพิ่มทั้งหมดลงตะกร้า</button>
+        </div>
+      </div>
+      <div id="sm-msg"></div>
+    </div>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      var P = window.Paopee, S = P.state, D = window.PaopeeData;
+      var esc = P.escapeHtml, fmt = P.fmtBaht;
+
+      var stage = document.getElementById('stage');
+      var palette = document.getElementById('palette');
+      var roomsEl = document.getElementById('sm-rooms');
+      var SIM_KEY = 'paopee_v1_roomsim';
+      var uidSeq = 1;
+
+      /* ---- state (persist ต่อ session) ---- */
+      function load() { try { var v = localStorage.getItem(SIM_KEY); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+      function save() { try { localStorage.setItem(SIM_KEY, JSON.stringify(sim)); } catch (e) {} }
+
+      var sim = load() || { room: null, items: [] };
+      var qsRoom = P.qs('room');
+      if (qsRoom && (D.rooms || []).some(function (r) { return r.id === qsRoom; })) {
+        if (sim.room !== qsRoom) { sim.room = qsRoom; sim.items = []; }
+      }
+      if (!sim.room) sim.room = (D.rooms && D.rooms[0] ? D.rooms[0].id : 'r_living');
+      sim.items.forEach(function (it) { var n = +String(it.uid).replace(/\D/g, ''); if (n >= uidSeq) uidSeq = n + 1; });
+
+      function productsOfRoom(rid) { return (D.products || []).filter(function (p) { return (p.roomIds || []).indexOf(rid) >= 0; }); }
+      function imgOf(pr) { var r = P.data.photoUrl(pr), s = P.data.primaryImage(pr); return { src: r || s, fb: s, hasReal: !!r }; }
+      function firstVariant(p) { return (p.variants && p.variants[0]) ? p.variants[0].id : null; }
+
+      /* ---- rooms bar ---- */
+      function renderRooms() {
+        roomsEl.innerHTML = (D.rooms || []).map(function (r) {
+          return '<button class="chip' + (r.id === sim.room ? ' is-active' : '') + '" data-room="' + r.id + '">' +
+            r.icon + ' ' + esc(r.name) + '</button>';
+        }).join('');
+      }
+
+      /* ---- palette ---- */
+      function renderPalette() {
+        var list = productsOfRoom(sim.room);
+        document.getElementById('pal-title').textContent = 'เฟอร์นิเจอร์ในห้องนี้ (' + list.length + ')';
+        palette.innerHTML = list.map(function (p) {
+          var im = imgOf(p);
+          var onerr = im.hasReal ? ' onerror="this.onerror=null;this.src=\'' + im.fb + '\'"' : '';
+          return '<div class="sm-pal">' +
+            '<a class="th" href="product.html?id=' + p.id + '"><img src="' + im.src + '" alt=""' + onerr + '></a>' +
+            '<div><div class="nm"><a href="product.html?id=' + p.id + '">' + esc(p.name) + '</a></div>' +
+            '<div class="pr">' + fmt(p.basePrice) + '</div></div>' +
+            '<button class="add" data-add="' + p.id + '" title="วางลงห้อง" aria-label="วางลงห้อง">＋</button></div>';
+        }).join('');
+      }
+
+      /* ---- stage items ---- */
+      function renderStage() {
+        // ลบเฉพาะ .sm-item / hint เดิม (คงชั้น baseboard, rug)
+        stage.querySelectorAll('.sm-item,.sm-hint').forEach(function (n) { n.remove(); });
+        if (!sim.items.length) {
+          var h = document.createElement('div');
+          h.className = 'sm-hint';
+          h.innerHTML = '<div class="big">🛋️</div><div>คลิกปุ่ม ＋ ที่เฟอร์นิเจอร์ทางขวา<br>เพื่อวางลงห้อง แล้วลากจัดตำแหน่งได้</div>';
+          stage.appendChild(h);
+        }
+        sim.items.forEach(function (it) {
+          var p = P.data.productById(it.productId); if (!p) return;
+          var im = imgOf(p);
+          var onerr = im.hasReal ? ' onerror="this.onerror=null;this.src=\'' + im.fb + '\'"' : '';
+          var node = document.createElement('div');
+          node.className = 'sm-item';
+          node.style.left = it.x + 'px'; node.style.top = it.y + 'px';
+          node.dataset.uid = it.uid;
+          node.innerHTML = '<button class="rm" data-rm="' + it.uid + '" aria-label="เอาออก">×</button>' +
+            '<div class="th"><img src="' + im.src + '" alt=""' + onerr + '></div>' +
+            '<div class="cap"><div class="nm">' + esc(p.name) + '</div><div class="pr">' + fmt(p.basePrice) + '</div></div>';
+          stage.appendChild(node);
+        });
+      }
+
+      function renderSummary() {
+        var total = sim.items.reduce(function (a, it) {
+          var p = P.data.productById(it.productId); return a + (p ? p.basePrice : 0);
+        }, 0);
+        document.getElementById('sm-count').textContent = sim.items.length;
+        document.getElementById('sm-total').textContent = fmt(total);
+      }
+
+      function renderAll() { renderRooms(); renderPalette(); renderStage(); renderSummary(); save(); }
+
+      /* ---- add / remove ---- */
+      function addProduct(pid) {
+        var n = sim.items.length;
+        var sw = stage.clientWidth || 600, sh = stage.clientHeight || 375;
+        var x = Math.min(sw - 130, 24 + (n % 6) * 34);
+        var y = Math.min(sh - 120, 30 + (n % 6) * 30);
+        sim.items.push({ uid: 'u' + (uidSeq++), productId: pid, x: x, y: y });
+        document.getElementById('sm-msg').innerHTML = '';
+        renderAll();
+      }
+      function removeItem(uid) {
+        sim.items = sim.items.filter(function (it) { return String(it.uid) !== String(uid); });
+        renderAll();
+      }
+
+      /* ---- drag (pointer) ---- */
+      var drag = null;
+      stage.addEventListener('pointerdown', function (e) {
+        if (e.target.closest('[data-rm]')) return;         // ปุ่มลบ ไม่ใช่การลาก
+        var item = e.target.closest('.sm-item');
+        if (!item) return;
+        var sr = stage.getBoundingClientRect();
+        drag = {
+          node: item,
+          uid: item.dataset.uid,
+          dx: e.clientX - (sr.left + parseFloat(item.style.left || 0)),
+          dy: e.clientY - (sr.top + parseFloat(item.style.top || 0)),
+          w: item.offsetWidth, h: item.offsetHeight
+        };
+        item.classList.add('dragging');
+        item.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      stage.addEventListener('pointermove', function (e) {
+        if (!drag) return;
+        var sr = stage.getBoundingClientRect();
+        var x = e.clientX - sr.left - drag.dx;
+        var y = e.clientY - sr.top - drag.dy;
+        x = Math.max(0, Math.min(sr.width - drag.w, x));
+        y = Math.max(0, Math.min(sr.height - drag.h, y));
+        drag.node.style.left = x + 'px';
+        drag.node.style.top = y + 'px';
+      });
+      function endDrag() {
+        if (!drag) return;
+        drag.node.classList.remove('dragging');
+        var it = sim.items.find(function (x) { return String(x.uid) === String(drag.uid); });
+        if (it) { it.x = parseFloat(drag.node.style.left) || 0; it.y = parseFloat(drag.node.style.top) || 0; save(); }
+        drag = null;
+      }
+      stage.addEventListener('pointerup', endDrag);
+      stage.addEventListener('pointercancel', endDrag);
+
+      /* ---- events ---- */
+      roomsEl.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-room]');
+        if (!b) return;
+        if (b.dataset.room !== sim.room) { sim.room = b.dataset.room; sim.items = []; document.getElementById('sm-msg').innerHTML = ''; renderAll(); }
+      });
+      palette.addEventListener('click', function (e) {
+        var a = e.target.closest('[data-add]');
+        if (a) { e.preventDefault(); addProduct(a.dataset.add); }
+      });
+      stage.addEventListener('click', function (e) {
+        var rm = e.target.closest('[data-rm]');
+        if (rm) { removeItem(rm.dataset.rm); }
+      });
+
+      document.getElementById('sm-clear').addEventListener('click', function () {
+        if (!sim.items.length) return;
+        if (!confirm('ล้างเฟอร์นิเจอร์ทั้งหมดในห้องจำลอง?')) return;
+        sim.items = []; document.getElementById('sm-msg').innerHTML = ''; renderAll();
+      });
+      document.getElementById('sm-addcart').addEventListener('click', function () {
+        if (!sim.items.length) { alert('ยังไม่มีเฟอร์นิเจอร์ในห้องจำลอง'); return; }
+        var n = 0;
+        sim.items.forEach(function (it) {
+          var p = P.data.productById(it.productId); if (!p) return;
+          S.addToCart(it.productId, firstVariant(p), 1); n++;
+        });
+        var b = document.querySelector('[data-cart-badge]'); if (b) b.textContent = S.cartCount();
+        document.getElementById('sm-msg').innerHTML =
+          '<div class="sm-toast">✓ เพิ่ม ' + n + ' ชิ้นลงตะกร้าแล้ว ' +
+          '<a href="cart.html">ไปที่ตะกร้า →</a></div>';
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

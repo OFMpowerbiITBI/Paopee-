@@ -1,0 +1,4 @@
+﻿id,user_id,product_id,variant_id,qty,is_selected
+ci1,u1,p08,p08v1,1,true
+ci2,u1,p15,p15v1,2,true
+ci3,u1,p10,p10v1,1,false

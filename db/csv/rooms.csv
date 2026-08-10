@@ -1,0 +1,6 @@
+﻿id,name,icon,image
+r_bed,ห้องนอน,🛏️,
+r_living,ห้องนั่งเล่น,🛋️,
+r_work,ห้องทำงาน,💻,
+r_dining,ห้องทานข้าว,🍽️,
+r_kitchen,ห้องครัว,🍳,

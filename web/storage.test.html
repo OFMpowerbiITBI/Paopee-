@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>storage.js — tests</title>
+  <!-- โหลด module ที่กำลังจะเขียน (ตอนนี้ยังไม่มี → RED) -->
+  <script src="storage.js"></script>
+  <style>
+    body { font: 14px/1.5 ui-monospace, monospace; padding: 24px; background:#0f172a; color:#e2e8f0; }
+    .pass { color:#34d399; } .fail { color:#f87171; } .sum { font-size:18px; margin-bottom:12px; }
+  </style>
+</head>
+<body>
+  <div class="sum" id="sum"></div>
+  <pre id="out"></pre>
+  <script>
+    (function () {
+      var results = [];
+      function assertEq(name, got, want) {
+        var ok = JSON.stringify(got) === JSON.stringify(want);
+        results.push({ name: name, ok: ok, got: got, want: want });
+      }
+      function assertTrue(name, got) { results.push({ name: name, ok: got === true, got: got, want: true }); }
+      function assertFalse(name, got) { results.push({ name: name, ok: got === false, got: got, want: false }); }
+
+      var S = (window.Paopee && window.Paopee.storage) || null;
+
+      /* ---- fixture: independent source of truth (ไม่พึ่ง data.js) ---- */
+      // mock ทั้งหมดเป็นของ user 'u1' (ตรงพฤติกรรม seed เดิม)
+      var FIX = {
+        cart_items: [
+          { productId: 'p1', variantId: 'v1', qty: 2, isSelected: true },
+          { productId: 'p2', variantId: 'v2', qty: 1, isSelected: false }
+        ],
+        user_vouchers: [{ voucherId: 'vc1' }, { voucherId: 'vc2' }],
+        follows: [{ sellerId: 's1' }, { sellerId: 's2' }],
+        orders: [{ id: 'o1' }],
+        reviews: [{ id: 'r1', productId: 'p1' }],
+        addresses: [{ id: 'a1' }]
+      };
+      // รูปที่ seed ควรเขียนลง cart (isSelected !== false → selected)
+      var SEEDED_CART = [
+        { productId: 'p1', variantId: 'v1', qty: 2, selected: true },
+        { productId: 'p2', variantId: 'v2', qty: 1, selected: false }
+      ];
+
+      if (S) {
+        /* ============ SEED + per-user scope ============ */
+        // guest เห็นว่าง (seed ลง scope u1 เท่านั้น)
+        var stSeed = S.createState(S.memoryAdapter(), { data: FIX });
+        assertEq('S1 guest cart ว่าง (seed อยู่ scope u1)', stSeed.getCart(), []);
+
+        // login เป็น u1 → เห็นของ seed
+        stSeed.setUser({ id: 'u1' });
+        assertEq('S2 u1 cart = seeded (selected map จาก isSelected)', stSeed.getCart(), SEEDED_CART);
+        assertEq('S3 u1 collectedVouchers', stSeed.getCollectedVouchers(), ['vc1', 'vc2']);
+        assertEq('S4 u1 follows', stSeed.getFollows(), ['s1', 's2']);
+        assertEq('S5 u1 orders', stSeed.getOrders(), [{ id: 'o1' }]);
+        assertEq('S6 u1 addresses', stSeed.getAddresses(), [{ id: 'a1' }]);
+
+        // reviews = global (ไม่ผูก user) → เห็นทั้ง guest และ u1
+        assertEq('S7 reviews global (u1)', stSeed.getReviews(), [{ id: 'r1', productId: 'p1' }]);
+        stSeed.logout();
+        assertEq('S8 reviews global (guest หลัง logout)', stSeed.getReviews(), [{ id: 'r1', productId: 'p1' }]);
+
+        /* ============ seed:false ============ */
+        var stNo = S.createState(S.memoryAdapter(), { data: FIX, seed: false });
+        stNo.setUser({ id: 'u1' });
+        assertEq('S9 seed:false → u1 cart ว่าง', stNo.getCart(), []);
+
+        /* ============ seed idempotent (flag กันซ้ำ) ============ */
+        var shared = S.memoryAdapter();
+        S.createState(shared, { data: FIX });            // seed รอบแรก
+        var stAgain = S.createState(shared, { data: FIX }); // ไม่ควร re-seed
+        stAgain.setUser({ id: 'u1' });
+        assertEq('S10 seed idempotent — cart ไม่ซ้ำ (ยัง 2 ชิ้น)', stAgain.getCart(), SEEDED_CART);
+
+        /* ============ cart behavior (adapter สะอาด, guest) ============ */
+        var stCart = S.createState(S.memoryAdapter(), { seed: false });
+        assertEq('S11 setCart/getCart round-trip',
+          (function () { var c = [{ productId: 'x', variantId: 'y', qty: 3, selected: true }]; stCart.setCart(c); return stCart.getCart(); })(),
+          [{ productId: 'x', variantId: 'y', qty: 3, selected: true }]);
+
+        var stAdd = S.createState(S.memoryAdapter(), { seed: false });
+        assertEq('S12 addToCart ใหม่ → count 1', stAdd.addToCart('a', 'b', 1), 1);
+        assertEq('S13 addToCart ซ้ำ product+variant → qty รวม, count 3', stAdd.addToCart('a', 'b', 2), 3);
+        assertEq('S14 addToCart ไม่ส่ง qty → +1, count 4', stAdd.addToCart('c', 'd'), 4);
+        assertEq('S15 cart merge ถูก (2 บรรทัด, บรรทัดแรก qty 3)',
+          stAdd.getCart(), [
+            { productId: 'a', variantId: 'b', qty: 3, selected: true },
+            { productId: 'c', variantId: 'd', qty: 1, selected: true }
+          ]);
+        assertEq('S16 cartCount = Σ qty', stAdd.cartCount(), 4);
+
+        /* ============ follow ============ */
+        var stF = S.createState(S.memoryAdapter(), { seed: false });
+        assertTrue('S17 toggleFollow ครั้งแรก → true (following)', stF.toggleFollow('s9'));
+        assertTrue('S18 isFollowing สะท้อน true', stF.isFollowing('s9'));
+        assertFalse('S19 toggleFollow ซ้ำ → false (unfollow)', stF.toggleFollow('s9'));
+        assertFalse('S20 isFollowing สะท้อน false', stF.isFollowing('s9'));
+
+        /* ============ voucher dedupe ============ */
+        var stV = S.createState(S.memoryAdapter(), { seed: false });
+        stV.collectVoucher('v1'); stV.collectVoucher('v1');
+        assertEq('S21 collectVoucher กันซ้ำ', stV.getCollectedVouchers(), ['v1']);
+
+        /* ============ per-user isolation + login/logout ============ */
+        var stU = S.createState(S.memoryAdapter(), { seed: false });
+        assertFalse('S22 เริ่มต้น isLoggedIn = false', stU.isLoggedIn());
+        stU.setUser({ id: 'uA' });
+        assertTrue('S23 หลัง setUser isLoggedIn = true', stU.isLoggedIn());
+        stU.addToCart('pA', 'vA', 1);
+        stU.setUser({ id: 'uB' });
+        assertEq('S24 uB เห็น cart ว่าง (scope แยก)', stU.getCart(), []);
+        stU.setUser({ id: 'uA' });
+        assertEq('S25 uA ยังเห็น cart ตัวเอง', stU.getCart(), [{ productId: 'pA', variantId: 'vA', qty: 1, selected: true }]);
+        assertEq('S26 getUser round-trip', stU.getUser(), { id: 'uA' });
+        stU.logout();
+        assertFalse('S27 หลัง logout isLoggedIn = false', stU.isLoggedIn());
+        assertEq('S28 หลัง logout getUser = null', stU.getUser(), null);
+
+        /* ============ adapter parity: localStorage ต้องพฤติกรรมเท่ากับ memory ============ */
+        // ใช้ prefix แยก + clear ก่อน กันไปแตะข้อมูลจริง (paopee_v1_)
+        var la = S.localStorageAdapter('paopee_test_');
+        la.clear();
+        var stLS = S.createState(la, { seed: false });
+        stLS.addToCart('a', 'b', 1); stLS.addToCart('a', 'b', 2); stLS.addToCart('c', 'd');
+        assertEq('S29 localStorage adapter parity (cart merge เท่า memory)',
+          stLS.getCart(), [
+            { productId: 'a', variantId: 'b', qty: 3, selected: true },
+            { productId: 'c', variantId: 'd', qty: 1, selected: true }
+          ]);
+        assertEq('S30 localStorage adapter parity (cartCount)', stLS.cartCount(), 4);
+        la.clear(); // เก็บกวาด
+      }
+
+      /* ---------------- render ---------------- */
+      var pass = results.filter(function (r) { return r.ok; }).length;
+      var fail = results.length - pass;
+      var sum = document.getElementById('sum');
+      if (!S) { sum.className = 'fail'; sum.textContent = '✗ window.Paopee.storage ไม่มี — storage.js ยังไม่ถูกโหลด (RED)'; console.log('TEST_SUMMARY: RED — storage.js missing'); return; }
+      sum.innerHTML = (fail === 0 ? '<span class="pass">✓ ทั้งหมดผ่าน</span> ' : '<span class="fail">✗ มี fail</span> ') + pass + ' passed, ' + fail + ' failed';
+      document.getElementById('out').innerHTML = results.map(function (r) {
+        return (r.ok ? '<span class="pass">✓</span> ' : '<span class="fail">✗</span> ') + r.name +
+          (r.ok ? '' : '\n    got=' + JSON.stringify(r.got) + '\n    want=' + JSON.stringify(r.want));
+      }).join('\n');
+      console.log('TEST_SUMMARY: ' + pass + ' passed, ' + fail + ' failed');
+      results.forEach(function (r) { if (!r.ok) console.log('FAIL: ' + r.name + ' got=' + JSON.stringify(r.got) + ' want=' + JSON.stringify(r.want)); });
+    })();
+  </script>
+</body>
+</html>

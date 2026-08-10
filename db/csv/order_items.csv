@@ -1,0 +1,4 @@
+﻿id,order_id,seller_id,product_id,variant_id,product_name_snapshot,price_snapshot,qty,shipping_fee
+oi1,o1001,s1,p01,p01v2,โซฟา 3 ที่นั่ง รุ่น Muji (น้ำเงินเข้ม),19900,1,0
+oi2,o1002,s6,p19,p19v1,เก้าอี้ทำงานเออร์โกโนมิก รุ่น Support (ดำ),6900,1,60
+oi3,o1003,s1,p02,p02v1,โต๊ะกาแฟ ไม้โอ๊ค รุ่น Nara (S 80ซม.),4500,1,40

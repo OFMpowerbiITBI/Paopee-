@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ตะกร้าสินค้า — Paopee</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    .cart-head{padding-top:var(--space-7)}
+    .cart-wrap{display:grid;grid-template-columns:1fr 340px;gap:var(--space-6);padding:var(--space-5) 0 var(--space-9);align-items:start}
+    .cart-main{display:flex;flex-direction:column;gap:var(--space-5)}
+    input[type=checkbox]{width:18px;height:18px;accent-color:var(--c-primary);cursor:pointer;flex:0 0 auto}
+    .cart-toolbar{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-4) var(--space-5)}
+    .cart-toolbar label{cursor:pointer;font-size:14px}
+    .seller-group{padding:var(--space-4) var(--space-5)}
+    .sg-head{display:flex;align-items:center;gap:var(--space-3);padding-bottom:var(--space-3);border-bottom:1px solid var(--c-border)}
+    .sg-head .shop-name{font-weight:600}
+    .sg-head .shop-name a{color:var(--c-ink)}
+    .sg-sub{text-align:right;padding-top:var(--space-4);border-top:1px solid var(--c-border);margin-top:var(--space-2);color:var(--c-ink-2);font-size:14px}
+    .sg-sub b{color:var(--c-primary);font-size:18px;margin-left:6px}
+    .citem{display:grid;grid-template-columns:auto 84px 1fr auto;gap:var(--space-4);align-items:center;padding:var(--space-4) 0}
+    .citem + .citem{border-top:1px solid var(--c-border)}
+    .citem .thumb{width:84px;height:84px;border-radius:var(--radius-md);overflow:hidden;background:var(--c-surface-2)}
+    .citem .thumb img{width:100%;height:100%;object-fit:cover}
+    .ci-mid{min-width:0}
+    .ci-name{font-weight:600;color:var(--c-ink);line-height:1.4;display:block}
+    .ci-mid select{margin-top:8px;font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--c-border-strong);border-radius:var(--radius-sm);background:var(--c-surface);max-width:100%}
+    .ci-out{color:var(--c-danger);font-size:12px;margin-top:6px}
+    .ci-right{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-3)}
+    .ci-price{font-weight:700;color:var(--c-primary);font-size:17px}
+    .qty{display:inline-flex;align-items:center;border:1px solid var(--c-border-strong);border-radius:var(--radius-sm);overflow:hidden}
+    .qty button{width:34px;height:36px;border:0;background:var(--c-surface);font-size:16px;cursor:pointer;color:var(--c-ink)}
+    .qty button:hover{background:var(--c-surface-2)}
+    .qty button:disabled{opacity:.4;cursor:not-allowed}
+    .qty span{min-width:38px;text-align:center;font-weight:600}
+    .link-remove{background:none;border:0;color:var(--c-ink-3);cursor:pointer;font-size:13px;padding:0}
+    .link-remove:hover{color:var(--c-danger);text-decoration:underline}
+    /* summary */
+    .summary{position:sticky;top:var(--space-9);padding:var(--space-5)}
+    .summary h3{margin-bottom:var(--space-4)}
+    .sum-row{display:flex;justify-content:space-between;margin-bottom:var(--space-3);color:var(--c-ink-2)}
+    .sum-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--c-border);padding-top:var(--space-4);margin-top:var(--space-2)}
+    .sum-total b{font-size:26px;color:var(--c-primary)}
+    .summary .btn{margin-top:var(--space-5)}
+    .summary .hint{font-size:12px;color:var(--c-ink-3);text-align:center;margin-top:var(--space-3)}
+    @media (max-width:900px){.cart-wrap{grid-template-columns:1fr}.summary{position:static}}
+  </style>
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="container">
+    <div class="cart-head"><h1>ตะกร้าสินค้า</h1></div>
+    <div id="cart"></div>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+  <script src="pricing.js"></script>
+  <script>
+    (function () {
+      var P = window.Paopee;
+      var esc = P.escapeHtml, fmt = P.fmtBaht, S = P.state;
+      var root = document.getElementById('cart');
+
+      function priceOf(product, variant) { return variant && variant.price != null ? variant.price : product.basePrice; }
+      function imgOf(product) {
+        var real = P.data.photoUrl(product), svg = P.data.primaryImage(product);
+        return { src: real || svg, fb: svg };
+      }
+      function badge() {
+        var b = document.querySelector('[data-cart-badge]');
+        if (b) b.textContent = S.cartCount();
+      }
+
+      /* ---- resolve cart -> groups (skip broken items) ---- */
+      function build() {
+        var cart = S.getCart();
+        var rows = [];
+        cart.forEach(function (it, idx) {
+          var product = P.data.productById(it.productId);
+          if (!product) return;
+          var variant = P.data.variantById(product, it.variantId) || (product.variants || [])[0];
+          rows.push({ idx: idx, it: it, product: product, variant: variant, seller: P.data.sellerById(product.sellerId) });
+        });
+        var groups = [], map = {};
+        rows.forEach(function (r) {
+          var sid = r.seller ? r.seller.id : 'x';
+          if (!map[sid]) { map[sid] = { seller: r.seller, items: [] }; groups.push(map[sid]); }
+          map[sid].items.push(r);
+        });
+        return groups;
+      }
+
+      /* ---- render ---- */
+      function render() {
+        var groups = build();
+        if (!groups.length) {
+          root.innerHTML =
+            '<div class="card empty" style="margin-bottom:48px">' +
+            '  <div class="ico">🛒</div>' +
+            '  <h2 style="font-family:var(--font-serif)">ตะกร้ายังว่างอยู่</h2>' +
+            '  <p>ยังไม่มีสินค้าในตะกร้า ลองเลือกช้อปเฟอร์นิเจอร์ที่ถูกใจดูสิ</p>' +
+            '  <p style="margin-top:20px"><a class="btn btn-primary" href="index.html">เลือกซื้อสินค้า</a></p>' +
+            '</div>';
+          badge();
+          return;
+        }
+
+        var allItems = groups.reduce(function (a, g) { return a.concat(g.items); }, []);
+        var allSel = allItems.every(function (r) { return r.it.selected !== false; });
+
+        var selRows = allItems.filter(function (r) { return r.it.selected !== false; });
+        var totalQty = selRows.reduce(function (a, r) { return a + r.it.qty; }, 0);
+        // subtotal จาก pricing.js (นิยาม subtotal เดียวกับ checkout) — cart แสดงเฉพาะยอดสินค้า
+        var _pr = selRows.map(function (r) { return { price: priceOf(r.product, r.variant), qty: r.it.qty, sellerId: r.seller ? r.seller.id : 'x' }; });
+        var _bd = P.pricing.priceCart(_pr, {});
+        var totalPrice = _bd.subtotal;
+        var _subByS = {}; _bd.groups.forEach(function (g) { _subByS[g.sellerId] = g.sub; });
+
+        var html =
+          '<div class="cart-wrap"><div class="cart-main">' +
+          '  <div class="card cart-toolbar">' +
+          '    <input type="checkbox" data-act="selAll"' + (allSel ? ' checked' : '') + '>' +
+          '    <label data-act="selAll-lbl">เลือกทั้งหมด (' + allItems.length + ' รายการ)</label>' +
+          '  </div>';
+
+        groups.forEach(function (g) {
+          var sid = g.seller ? g.seller.id : 'x';
+          var gSel = g.items.every(function (r) { return r.it.selected !== false; });
+          var gSub = _subByS[sid] || 0;
+
+          html += '<div class="card seller-group">' +
+            '<div class="sg-head">' +
+            '  <input type="checkbox" data-act="selSeller" data-seller="' + sid + '"' + (gSel ? ' checked' : '') + '>' +
+            '  <span class="shop-name">🏬 <a href="seller.html?id=' + sid + '">' + esc(g.seller ? g.seller.name : 'ร้านค้า') + '</a></span>' +
+            '</div>';
+
+          g.items.forEach(function (r) {
+            var im = imgOf(r.product);
+            var price = priceOf(r.product, r.variant);
+            var out = r.product.stockStatus === 'out_of_stock' || (r.variant && r.variant.stockStatus === 'out_of_stock');
+            var opts = (r.product.variants || []).map(function (v) {
+              var vo = v.stockStatus === 'out_of_stock';
+              return '<option value="' + v.id + '"' + (v.id === (r.variant && r.variant.id) ? ' selected' : '') + (vo ? ' disabled' : '') + '>' +
+                esc(v.optionType + ' : ' + v.optionValue) + (vo ? ' (ของหมด)' : '') + '</option>';
+            }).join('');
+
+            html += '<div class="citem">' +
+              '<input type="checkbox" data-act="sel" data-idx="' + r.idx + '"' + (r.it.selected !== false ? ' checked' : '') + '>' +
+              '<a class="thumb" href="product.html?id=' + r.product.id + '"><img src="' + im.src + '" alt="' + esc(r.product.name) + '"' +
+                ' onerror="this.onerror=null;this.src=\'' + im.fb + '\'"></a>' +
+              '<div class="ci-mid">' +
+              '  <a class="ci-name" href="product.html?id=' + r.product.id + '">' + esc(r.product.name) + '</a>' +
+              '  <select data-act="variant" data-idx="' + r.idx + '">' + opts + '</select>' +
+              (out ? '<div class="ci-out">⚠ สินค้าหมด กรุณาเปลี่ยนตัวเลือกหรือนำออก</div>' : '') +
+              '</div>' +
+              '<div class="ci-right">' +
+              '  <div class="ci-price">' + fmt(price * r.it.qty) + '</div>' +
+              '  <div class="qty">' +
+              '    <button data-act="qminus" data-idx="' + r.idx + '"' + (r.it.qty <= 1 ? ' disabled' : '') + '>−</button>' +
+              '    <span>' + r.it.qty + '</span>' +
+              '    <button data-act="qplus" data-idx="' + r.idx + '">+</button>' +
+              '  </div>' +
+              '  <button class="link-remove" data-act="remove" data-idx="' + r.idx + '">🗑 นำออก</button>' +
+              '</div>' +
+              '</div>';
+          });
+
+          html += '<div class="sg-sub">รวมร้านนี้ (ที่เลือก): <b>' + fmt(gSub) + '</b></div></div>';
+        });
+
+        html += '</div>' + /* /cart-main */
+          '<div class="card summary">' +
+          '  <h3>สรุปคำสั่งซื้อ</h3>' +
+          '  <div class="sum-row"><span>สินค้าที่เลือก</span><span>' + totalQty + ' ชิ้น</span></div>' +
+          '  <div class="sum-row"><span>ยอดรวมสินค้า</span><span>' + fmt(totalPrice) + '</span></div>' +
+          '  <div class="sum-total"><span>ยอดที่ต้องชำระ</span><b>' + fmt(totalPrice) + '</b></div>' +
+          '  <button class="btn btn-primary btn-block" id="checkoutBtn"' + (totalQty ? '' : ' disabled') + '>' +
+              'ไปชำระเงิน' + (totalQty ? ' (' + totalQty + ')' : '') + '</button>' +
+          // ก่อนจ่ายเงินคือจังหวะที่ควรได้เช็คว่าของทั้งชุดวางในห้องได้จริงไหม
+          (totalQty
+            ? '  <a class="btn btn-outline btn-block" href="roomsim3d.html?from=cart" style="margin-top:8px">📐 ลองจัดทั้งชุดในห้อง</a>'
+            : '') +
+          '  <div class="hint">ค่าจัดส่งและส่วนลดจะคำนวณในหน้าชำระเงิน</div>' +
+          '</div></div>';
+
+        root.innerHTML = html;
+        badge();
+      }
+
+      /* ---- mutations ---- */
+      function dedupe(cart) {
+        for (var i = cart.length - 1; i >= 0; i--) {
+          for (var j = 0; j < i; j++) {
+            if (cart[i].productId === cart[j].productId && cart[i].variantId === cart[j].variantId) {
+              cart[j].qty += cart[i].qty;
+              cart[j].selected = cart[j].selected !== false || cart[i].selected !== false;
+              cart.splice(i, 1); break;
+            }
+          }
+        }
+        return cart;
+      }
+
+      /* ---- events (delegation) ---- */
+      root.addEventListener('change', function (e) {
+        var t = e.target, act = t.dataset.act;
+        if (!act) return;
+        var cart = S.getCart();
+        if (act === 'selAll') {
+          cart.forEach(function (i) { i.selected = t.checked; });
+        } else if (act === 'selSeller') {
+          cart.forEach(function (i) {
+            var pr = P.data.productById(i.productId);
+            if (pr && pr.sellerId === t.dataset.seller) i.selected = t.checked;
+          });
+        } else if (act === 'sel') {
+          cart[+t.dataset.idx].selected = t.checked;
+        } else if (act === 'variant') {
+          cart[+t.dataset.idx].variantId = t.value;
+          dedupe(cart);
+        } else return;
+        S.setCart(cart); render();
+      });
+
+      root.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-act]');
+        if (!t) return;
+        var act = t.dataset.act;
+        if (act === 'checkoutBtn' || t.id === 'checkoutBtn') { location.href = 'checkout.html'; return; }
+        if (['qminus', 'qplus', 'remove'].indexOf(act) < 0) return;
+        var cart = S.getCart(), idx = +t.dataset.idx;
+        if (act === 'qminus') { if (cart[idx].qty > 1) cart[idx].qty--; }
+        else if (act === 'qplus') { cart[idx].qty++; }
+        else if (act === 'remove') { cart.splice(idx, 1); }
+        S.setCart(cart); render();
+      });
+
+      // checkout button (id-based, not data-act)
+      root.addEventListener('click', function (e) {
+        if (e.target && e.target.id === 'checkoutBtn' && !e.target.disabled) location.href = 'checkout.html';
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

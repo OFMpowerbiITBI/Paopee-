@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ชำระเงิน — Paopee</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    .co-head{padding-top:var(--space-7)}
+    .co-steps{color:var(--c-ink-3);font-size:13px;margin-bottom:var(--space-2)}
+    .co-steps b{color:var(--c-primary)}
+    .co-wrap{display:grid;grid-template-columns:1fr 360px;gap:var(--space-6);padding:var(--space-5) 0 var(--space-9);align-items:start}
+    .co-main{display:flex;flex-direction:column;gap:var(--space-5)}
+    .co-sec{padding:var(--space-5)}
+    .co-sec h3{display:flex;align-items:center;gap:8px;margin-bottom:var(--space-4)}
+    .co-sec h3 .n{width:24px;height:24px;border-radius:var(--radius-pill);background:var(--c-primary);color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+
+    /* address */
+    .addr-list{display:flex;flex-direction:column;gap:var(--space-3)}
+    .addr{display:flex;gap:var(--space-3);border:1px solid var(--c-border-strong);border-radius:var(--radius-md);padding:var(--space-4);cursor:pointer;align-items:flex-start}
+    .addr.on{border-color:var(--c-primary);background:var(--c-primary-soft)}
+    .addr input{margin-top:3px}
+    .addr .who{font-weight:600}
+    .addr .who .tag{margin-left:8px;font-size:11px;font-weight:600;color:var(--c-accent-hover);background:var(--c-accent-soft);padding:1px 8px;border-radius:var(--radius-pill)}
+    .addr .line{color:var(--c-ink-2);font-size:14px;margin-top:2px}
+    .addr-add{margin-top:var(--space-3)}
+    .addr-form{margin-top:var(--space-4);border-top:1px dashed var(--c-border-strong);padding-top:var(--space-4);display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
+    .addr-form .full{grid-column:1/-1}
+    .addr-form input{width:100%;border:1px solid var(--c-border-strong);border-radius:var(--radius-sm);padding:9px 12px;font:inherit;background:var(--c-bg)}
+    .addr-form input:focus{outline:none;border-color:var(--c-primary)}
+
+    /* seller items */
+    .co-seller + .co-seller{border-top:1px solid var(--c-border);margin-top:var(--space-4);padding-top:var(--space-4)}
+    .co-seller .shop{font-weight:600;margin-bottom:var(--space-3)}
+    .co-seller .shop a{color:var(--c-ink)}
+    .co-item{display:grid;grid-template-columns:56px 1fr auto;gap:var(--space-3);align-items:center;padding:var(--space-2) 0}
+    .co-item .thumb{width:56px;height:56px;border-radius:var(--radius-sm);overflow:hidden;background:var(--c-surface-2)}
+    .co-item .thumb img{width:100%;height:100%;object-fit:cover}
+    .co-item .nm{font-size:14px;line-height:1.4}
+    .co-item .vr{color:var(--c-ink-3);font-size:12px}
+    .co-item .qv{color:var(--c-ink-3);font-size:12px}
+    .co-item .amt{font-weight:600;text-align:right;white-space:nowrap}
+    .co-item .out{color:var(--c-danger);font-size:12px}
+    .seller-ship{display:flex;justify-content:space-between;font-size:13px;color:var(--c-ink-2);margin-top:var(--space-2);padding-top:var(--space-2);border-top:1px dashed var(--c-border)}
+
+    /* voucher + payment */
+    .vc-grid{display:flex;flex-direction:column;gap:var(--space-4)}
+    .vc-row label{display:block;font-size:13px;font-weight:600;color:var(--c-ink-2);margin-bottom:6px}
+    .vc-row select{width:100%;border:1px solid var(--c-border-strong);border-radius:var(--radius-sm);padding:10px 12px;font:inherit;background:var(--c-surface)}
+    .pay-list{display:flex;flex-direction:column;gap:var(--space-3)}
+    .pay{display:flex;gap:var(--space-3);border:1px solid var(--c-border-strong);border-radius:var(--radius-md);padding:var(--space-4);cursor:pointer;align-items:center}
+    .pay.on{border-color:var(--c-primary);background:var(--c-primary-soft)}
+    .pay .ic{font-size:22px}
+    .pay .t{font-weight:600}
+    .pay .d{color:var(--c-ink-3);font-size:12px}
+
+    /* summary */
+    .co-sum{position:sticky;top:var(--space-6);padding:var(--space-5)}
+    .co-sum h3{margin-bottom:var(--space-4)}
+    .sum-row{display:flex;justify-content:space-between;margin-bottom:var(--space-3);color:var(--c-ink-2);font-size:14px}
+    .sum-row.disc{color:var(--c-success)}
+    .sum-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--c-border);padding-top:var(--space-4);margin-top:var(--space-2)}
+    .sum-total b{font-size:26px;color:var(--c-primary)}
+    .co-sum .btn{margin-top:var(--space-5)}
+    .co-sum .hint{font-size:12px;color:var(--c-ink-3);text-align:center;margin-top:var(--space-3)}
+    .co-warn{background:#F6E4E1;color:var(--c-danger);font-size:13px;padding:10px 14px;border-radius:var(--radius-sm);margin-top:var(--space-3);display:none}
+    .co-warn.on{display:block}
+
+    /* success */
+    .co-done{max-width:560px;margin:0 auto;text-align:center;padding:var(--space-9) var(--space-5) var(--space-10)}
+    .co-done .tick{width:76px;height:76px;border-radius:var(--radius-pill);background:#E3F0E8;color:var(--c-success);font-size:40px;display:flex;align-items:center;justify-content:center;margin:0 auto var(--space-5)}
+    .co-done h1{margin-bottom:var(--space-2)}
+    .co-done .oid{font-family:ui-monospace,monospace;font-size:15px;background:var(--c-surface-2);padding:4px 12px;border-radius:var(--radius-sm);display:inline-block;margin:var(--space-2) 0 var(--space-5)}
+    .co-done .co-actions{display:flex;gap:var(--space-3);justify-content:center;flex-wrap:wrap;margin-top:var(--space-6)}
+
+    .hide{display:none}
+    @media (max-width:900px){.co-wrap{grid-template-columns:1fr}.co-sum{position:static}.addr-form{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="container">
+    <div id="checkout"></div>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+  <script src="pricing.js"></script>
+  <script>
+    (function () {
+      var P = window.Paopee, S = P.state, D = window.PaopeeData;
+      var esc = P.escapeHtml, fmt = P.fmtBaht;
+      var root = document.getElementById('checkout');
+
+      /* ---- login gate: ต้องเข้าสู่ระบบก่อน checkout (ไม่มี guest checkout) ---- */
+      if (!S.isLoggedIn()) { location.replace('login.html?next=checkout.html'); return; }
+      var user = S.getUser();
+
+      // กติกาค่าส่ง/ส่วนลดทั้งหมดอยู่ที่ pricing.js (single source of truth)
+      var Pricing = P.pricing;
+
+      function priceOf(pr, v) { return v && v.price != null ? v.price : pr.basePrice; }
+      function imgOf(pr) { var r = P.data.photoUrl(pr), s = P.data.primaryImage(pr); return { src: r || s, fb: s }; }
+      function vLabel(v) { return v ? (v.optionType + ' : ' + v.optionValue) : ''; }
+      function badge() { var b = document.querySelector('[data-cart-badge]'); if (b) b.textContent = S.cartCount(); }
+      function nowLocal() {
+        var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+      }
+
+      /* ---- build selected rows + seller groups ---- */
+      function buildOrder() {
+        var cart = S.getCart();
+        var rows = [];
+        cart.forEach(function (it) {
+          if (it.selected === false) return;
+          var pr = P.data.productById(it.productId);
+          if (!pr) return;
+          var v = P.data.variantById(pr, it.variantId) || (pr.variants || [])[0];
+          var out = pr.stockStatus === 'out_of_stock' || (v && v.stockStatus === 'out_of_stock');
+          rows.push({ it: it, product: pr, variant: v, seller: P.data.sellerById(pr.sellerId), price: priceOf(pr, v), out: out });
+        });
+        var groups = [], map = {};
+        rows.forEach(function (r) {
+          var sid = r.seller ? r.seller.id : 'x';
+          if (!map[sid]) { map[sid] = { seller: r.seller, sid: sid, items: [] }; groups.push(map[sid]); }
+          map[sid].items.push(r);
+        });
+        // sub/ship ต่อร้าน คิดจาก pricing.js (กติกาเดียว)
+        var _rows = [];
+        groups.forEach(function (g) { g.items.forEach(function (r) { _rows.push({ price: r.price, qty: r.it.qty, sellerId: g.sid }); }); });
+        var base = Pricing.priceCart(_rows, {});
+        var _byS = {};
+        base.groups.forEach(function (pg) { _byS[pg.sellerId] = pg; });
+        groups.forEach(function (g) { var pg = _byS[g.sid] || { sub: 0, ship: 0 }; g.sub = pg.sub; g.ship = pg.ship; });
+        return { rows: rows, groups: groups, base: base };
+      }
+
+      /* ---- vouchers: เฉพาะที่เก็บไว้แล้ว ---- */
+      var allVouchers = D.vouchers || [];
+      function vcById(id) { return allVouchers.find(function (v) { return v.id === id; }); }
+      var collected = S.getCollectedVouchers().map(vcById).filter(Boolean);
+
+      /* ---- addresses ---- */
+      function myAddresses() { return S.getAddresses().filter(function (a) { return a.userId === user.id; }); }
+
+      var ORD = buildOrder();
+
+      /* ================= empty guard ================= */
+      if (!ORD.rows.length) {
+        root.innerHTML =
+          '<div class="card empty" style="margin:48px 0">' +
+          '  <div class="ico">🧾</div>' +
+          '  <h2 style="font-family:var(--font-serif)">ยังไม่มีสินค้าที่เลือกไว้</h2>' +
+          '  <p>กรุณากลับไปเลือกสินค้าในตะกร้าที่ต้องการชำระเงินก่อน</p>' +
+          '  <p style="margin-top:20px"><a class="btn btn-primary" href="cart.html">← กลับไปที่ตะกร้า</a></p>' +
+          '</div>';
+        badge();
+        return;
+      }
+
+      /* ================= render form ================= */
+      // subtotal/ship มาจาก breakdown ของ priceCart โดยตรง (ไม่ re-sum — single source of truth)
+      var subtotal = ORD.base.subtotal;
+      var shipTotal = ORD.base.shippingTotal;
+      var anyOut = ORD.rows.some(function (r) { return r.out; });
+
+      // แยก voucher ตามประเภท + ประเมินสิทธิ์ (subtotal/ยอดร้าน คงที่บนหน้านี้)
+      var vcPlat = collected.filter(function (v) { return v.type === 'platform'; });
+      var vcShip = collected.filter(function (v) { return v.type === 'shipping'; });
+      var sellerIds = ORD.groups.map(function (g) { return g.sid; });
+      var vcSellerByS = {};
+      collected.filter(function (v) { return v.type === 'seller' && sellerIds.indexOf(v.sellerId) >= 0; })
+        .forEach(function (v) { (vcSellerByS[v.sellerId] = vcSellerByS[v.sellerId] || []).push(v); });
+
+      function vcOption(v, base) {
+        var ok = base >= (v.minSpend || 0);
+        var txt = v.code + ' · ลด ' + (v.discountKind === '%' ? v.discountValue + '%' : fmt(v.discountValue)) +
+          (ok ? '' : ' (ซื้อขั้นต่ำ ' + fmt(v.minSpend) + ')');
+        return '<option value="' + v.id + '"' + (ok ? '' : ' disabled') + '>' + esc(txt) + '</option>';
+      }
+
+      function addressBlock() {
+        var list = myAddresses();
+        var html = '<div class="addr-list">';
+        if (!list.length) {
+          html += '<p class="muted" style="font-size:14px">ยังไม่มีที่อยู่จัดส่ง — เพิ่มที่อยู่ด้านล่างเพื่อดำเนินการต่อ</p>';
+        }
+        list.forEach(function (a, i) {
+          var checked = a.isDefault || (i === 0 && !list.some(function (x) { return x.isDefault; }));
+          html += '<label class="addr' + (checked ? ' on' : '') + '">' +
+            '<input type="radio" name="addr" value="' + a.id + '"' + (checked ? ' checked' : '') + '>' +
+            '<div><div class="who">' + esc(a.recipientName) + (a.isDefault ? '<span class="tag">ค่าเริ่มต้น</span>' : '') +
+            ' <span class="muted" style="font-weight:400">· ' + esc(a.phone) + '</span></div>' +
+            '<div class="line">' + esc(a.addressLine + ' แขวง/ตำบล ' + a.district + ' ' + a.province + ' ' + a.zipcode) + '</div></div>' +
+            '</label>';
+        });
+        html += '</div>' +
+          '<button type="button" class="btn btn-outline btn-sm addr-add" id="addrToggle">+ เพิ่มที่อยู่ใหม่</button>' +
+          '<div class="addr-form hide" id="addrForm">' +
+          '  <input class="full" name="recipientName" placeholder="ชื่อผู้รับ" required>' +
+          '  <input name="phone" placeholder="เบอร์โทร" required>' +
+          '  <input name="zipcode" placeholder="รหัสไปรษณีย์">' +
+          '  <input class="full" name="addressLine" placeholder="บ้านเลขที่ / อาคาร / ถนน" required>' +
+          '  <input name="district" placeholder="แขวง/ตำบล/เขต">' +
+          '  <input name="province" placeholder="จังหวัด">' +
+          '  <div class="full"><button type="button" class="btn btn-primary btn-sm" id="addrSave">บันทึกที่อยู่</button></div>' +
+          '</div>';
+        return html;
+      }
+
+      function itemsBlock() {
+        return ORD.groups.map(function (g) {
+          var items = g.items.map(function (r) {
+            var im = imgOf(r.product);
+            return '<div class="co-item">' +
+              '<a class="thumb" href="product.html?id=' + r.product.id + '"><img src="' + im.src + '" alt="' + esc(r.product.name) + '" onerror="this.onerror=null;this.src=\'' + im.fb + '\'"></a>' +
+              '<div><div class="nm">' + esc(r.product.name) + '</div>' +
+              '<div class="vr">' + esc(vLabel(r.variant)) + '</div>' +
+              (r.out ? '<div class="out">⚠ สินค้าหมด — กรุณานำออกจากตะกร้าก่อน</div>' : '') +
+              '</div>' +
+              '<div class="amt">' + fmt(r.price * r.it.qty) + '<div class="qv">× ' + r.it.qty + '</div></div>' +
+              '</div>';
+          }).join('');
+          return '<div class="co-seller">' +
+            '<div class="shop">🏬 <a href="seller.html?id=' + g.sid + '">' + esc(g.seller ? g.seller.name : 'ร้านค้า') + '</a></div>' +
+            items +
+            '<div class="seller-ship"><span>ค่าจัดส่งร้านนี้</span><span>' + (g.ship ? fmt(g.ship) : 'ฟรี') + '</span></div>' +
+            '</div>';
+        }).join('');
+      }
+
+      function voucherBlock() {
+        var rows = '';
+        rows += '<div class="vc-row"><label>🎟️ ส่วนลดทั้งบิล</label><select data-recalc id="vcPlatform"><option value="">— ไม่ใช้ —</option>' +
+          vcPlat.map(function (v) { return vcOption(v, subtotal); }).join('') + '</select></div>';
+        rows += '<div class="vc-row"><label>🚚 ส่วนลดค่าจัดส่ง</label><select data-recalc id="vcShipping"><option value="">— ไม่ใช้ —</option>' +
+          vcShip.map(function (v) { return vcOption(v, subtotal); }).join('') + '</select></div>';
+        ORD.groups.forEach(function (g) {
+          var list = vcSellerByS[g.sid];
+          if (!list || !list.length) return;
+          rows += '<div class="vc-row"><label>🏪 ส่วนลดร้าน ' + esc(g.seller ? g.seller.name : '') + '</label>' +
+            '<select data-recalc class="vcSeller" data-seller="' + g.sid + '"><option value="">— ไม่ใช้ —</option>' +
+            list.map(function (v) { return vcOption(v, g.sub); }).join('') + '</select></div>';
+        });
+        if (!collected.length) rows = '<p class="muted" style="font-size:14px">ยังไม่ได้เก็บโค้ดส่วนลด — ไปที่ <a href="voucher.html">หน้าโค้ดส่วนลด</a> เพื่อเก็บก่อน</p>';
+        return '<div class="vc-grid">' + rows + '</div>';
+      }
+
+      function paymentBlock() {
+        var methods = [
+          { v: 'บัตรเครดิต/เดบิต', ic: '💳', d: 'Visa / Mastercard (จำลอง — ไม่กรอกเลขบัตรจริง)' },
+          { v: 'โอนผ่านธนาคาร', ic: '🏦', d: 'โอนแล้วแนบสลิป · สถานะเริ่มต้น “รอชำระ”' },
+          { v: 'เก็บเงินปลายทาง', ic: '📦', d: 'ชำระเมื่อได้รับสินค้า (COD)' }
+        ];
+        return '<div class="pay-list">' + methods.map(function (m, i) {
+          return '<label class="pay' + (i === 0 ? ' on' : '') + '">' +
+            '<input type="radio" name="pay" value="' + m.v + '"' + (i === 0 ? ' checked' : '') + '>' +
+            '<span class="ic">' + m.ic + '</span>' +
+            '<span><span class="t">' + m.v + '</span><br><span class="d">' + m.d + '</span></span>' +
+            '</label>';
+        }).join('') + '</div>';
+      }
+
+      root.innerHTML =
+        '<div class="co-head">' +
+        '  <div class="co-steps">ตะกร้า › <b>ชำระเงิน</b> › สำเร็จ</div>' +
+        '  <h1>ชำระเงิน</h1>' +
+        '</div>' +
+        '<div class="co-wrap"><div class="co-main">' +
+        '  <div class="card co-sec"><h3><span class="n">1</span> ที่อยู่จัดส่ง</h3><div id="addrArea">' + addressBlock() + '</div></div>' +
+        '  <div class="card co-sec"><h3><span class="n">2</span> สินค้า (' + ORD.rows.length + ' รายการ)</h3>' + itemsBlock() + '</div>' +
+        '  <div class="card co-sec"><h3><span class="n">3</span> โค้ดส่วนลด</h3>' + voucherBlock() + '</div>' +
+        '  <div class="card co-sec"><h3><span class="n">4</span> วิธีชำระเงิน</h3>' + paymentBlock() + '</div>' +
+        '</div>' +
+        '<div class="card co-sum">' +
+        '  <h3>สรุปคำสั่งซื้อ</h3>' +
+        '  <div class="sum-row"><span>ยอดรวมสินค้า</span><span id="sSub">' + fmt(subtotal) + '</span></div>' +
+        '  <div class="sum-row"><span>ค่าจัดส่ง</span><span id="sShip">' + (shipTotal ? fmt(shipTotal) : 'ฟรี') + '</span></div>' +
+        '  <div class="sum-row disc hide" id="rPlat"><span>ส่วนลดทั้งบิล</span><span id="sPlat"></span></div>' +
+        '  <div class="sum-row disc hide" id="rShipD"><span>ส่วนลดค่าจัดส่ง</span><span id="sShipD"></span></div>' +
+        '  <div class="sum-row disc hide" id="rSeller"><span>ส่วนลดร้านค้า</span><span id="sSeller"></span></div>' +
+        '  <div class="sum-total"><span>ยอดที่ต้องชำระ</span><b id="sGrand">' + fmt(subtotal + shipTotal) + '</b></div>' +
+        '  <div class="co-warn' + (anyOut ? ' on' : '') + '" id="warn">มีสินค้าที่หมดสต็อกในรายการ กรุณากลับไปนำออกจากตะกร้าก่อนชำระเงิน</div>' +
+        '  <button class="btn btn-primary btn-block" id="placeBtn"' + (anyOut ? ' disabled' : '') + '>ยืนยันสั่งซื้อ</button>' +
+        '  <div class="hint">กด “ยืนยันสั่งซื้อ” เพื่อสร้างคำสั่งซื้อ (ข้อมูลจำลอง)</div>' +
+        '</div></div>';
+
+      badge();
+
+      /* ================= recalc summary ================= */
+      var applied = { platform: null, shipping: null, seller: {} };
+      function recalc() {
+        var platV = vcById(document.getElementById('vcPlatform') && document.getElementById('vcPlatform').value);
+        var shipV = vcById(document.getElementById('vcShipping') && document.getElementById('vcShipping').value);
+        var vouchers = { platform: platV || null, shipping: shipV || null, seller: {} };
+        document.querySelectorAll('.vcSeller').forEach(function (sel) {
+          var v = vcById(sel.value); if (v) vouchers.seller[sel.dataset.seller] = v;
+        });
+
+        // คิดเงินทั้งบิลจาก pricing.js — แหล่งความจริงเดียว
+        var rows = ORD.rows.map(function (r) { return { price: r.price, qty: r.it.qty, sellerId: r.seller ? r.seller.id : 'x' }; });
+        var bd = Pricing.priceCart(rows, vouchers);
+
+        // applied = voucher ที่ให้ส่วนลดจริง (> 0) → ใช้เก็บ vcIds ตอนสั่งซื้อ
+        applied = { platform: null, shipping: null, seller: {} };
+        if (platV && bd.platformDiscount > 0) applied.platform = { id: platV.id, amt: bd.platformDiscount };
+        if (shipV && bd.shippingDiscount > 0) applied.shipping = { id: shipV.id, amt: bd.shippingDiscount };
+        bd.groups.forEach(function (g) {
+          var v = vouchers.seller[g.sellerId];
+          if (v && g.sellerDiscount > 0) applied.seller[g.sellerId] = { id: v.id, amt: g.sellerDiscount };
+        });
+
+        function set(rowId, spanId, amt) {
+          document.getElementById(rowId).classList.toggle('hide', !amt);
+          if (amt) document.getElementById(spanId).textContent = '−' + fmt(amt);
+        }
+        set('rPlat', 'sPlat', bd.platformDiscount);
+        set('rShipD', 'sShipD', bd.shippingDiscount);
+        set('rSeller', 'sSeller', bd.sellerDiscount);
+        document.getElementById('sGrand').textContent = fmt(bd.grandTotal);
+        return bd;
+      }
+      recalc();
+
+      /* ================= interactions ================= */
+      root.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t.name === 'addr') {
+          document.querySelectorAll('.addr').forEach(function (l) { l.classList.toggle('on', l.contains(t) && t.checked); });
+        } else if (t.name === 'pay') {
+          document.querySelectorAll('.pay').forEach(function (l) { l.classList.toggle('on', l.contains(t) && t.checked); });
+        } else if (t.hasAttribute && t.hasAttribute('data-recalc')) {
+          recalc();
+        }
+      });
+
+      // เพิ่มที่อยู่ใหม่
+      root.addEventListener('click', function (e) {
+        var tgl = e.target.closest('#addrToggle');
+        if (tgl) { document.getElementById('addrForm').classList.toggle('hide'); return; }
+        var save = e.target.closest('#addrSave');
+        if (save) {
+          var f = document.getElementById('addrForm');
+          var val = function (n) { var el = f.querySelector('[name="' + n + '"]'); return el ? el.value.trim() : ''; };
+          if (!val('recipientName') || !val('phone') || !val('addressLine')) { alert('กรุณากรอกชื่อผู้รับ เบอร์โทร และที่อยู่'); return; }
+          var list = S.getAddresses();
+          var na = {
+            id: 'a' + Date.now(), userId: user.id,
+            recipientName: val('recipientName'), phone: val('phone'),
+            addressLine: val('addressLine'), district: val('district') || '-',
+            province: val('province') || '-', zipcode: val('zipcode') || '-', isDefault: false
+          };
+          list.push(na); write_addresses(list);
+          document.getElementById('addrArea').innerHTML = addressBlock();
+          // เลือกที่อยู่ที่เพิ่งเพิ่ม
+          var r = document.querySelector('.addr input[value="' + na.id + '"]');
+          if (r) { r.checked = true; r.closest('.addr').classList.add('on'); document.querySelectorAll('.addr').forEach(function (l) { if (!l.contains(r)) l.classList.remove('on'); }); }
+        }
+      });
+      // addresses = per-user → เขียนผ่าน state setter (scope ตาม user ที่ล็อกอิน)
+      function write_addresses(list) { S.setAddresses(list); }
+
+      /* ================= place order ================= */
+      root.addEventListener('click', function (e) {
+        if (!e.target.closest('#placeBtn')) return;
+        var btn = document.getElementById('placeBtn');
+        if (btn.disabled) return;
+
+        var addrEl = document.querySelector('input[name="addr"]:checked');
+        if (!addrEl) { alert('กรุณาเลือกหรือเพิ่มที่อยู่จัดส่ง'); return; }
+        var payEl = document.querySelector('input[name="pay"]:checked');
+        var payment = payEl ? payEl.value : 'บัตรเครดิต/เดบิต';
+
+        var calc = recalc();
+        var vcIds = [];
+        if (applied.platform) vcIds.push(applied.platform.id);
+        if (applied.shipping) vcIds.push(applied.shipping.id);
+        Object.keys(applied.seller).forEach(function (sid) { vcIds.push(applied.seller[sid].id); });
+
+        var items = [];
+        ORD.groups.forEach(function (g) {
+          g.items.forEach(function (r, i) {
+            items.push({
+              sellerId: g.sid, productId: r.product.id, variantId: r.variant ? r.variant.id : null,
+              productNameSnapshot: r.product.name + (r.variant ? ' (' + r.variant.optionValue + ')' : ''),
+              priceSnapshot: r.price, qty: r.it.qty,
+              shippingFee: i === 0 ? g.ship : 0
+            });
+          });
+        });
+
+        var status = payment === 'เก็บเงินปลายทาง' ? 'กำลังจัดส่ง'
+          : payment === 'โอนผ่านธนาคาร' ? 'รอชำระ' : 'สำเร็จ';
+
+        var order = {
+          id: 'o' + Date.now(), userId: user.id, createdAt: nowLocal(),
+          status: status, paymentMethod: payment, addressId: addrEl.value,
+          appliedVoucherIds: vcIds, totalAmount: calc.grandTotal,
+          items: items,
+          pricing: {
+            subtotal: calc.subtotal, shippingTotal: calc.shippingTotal,
+            platformDiscount: calc.platformDiscount, shippingDiscount: calc.shippingDiscount, sellerDiscount: calc.sellerDiscount,
+            discountTotal: calc.discountTotal, grandTotal: calc.grandTotal
+          }
+        };
+
+        var orders = S.getOrders(); orders.unshift(order); S.setOrders(orders);
+
+        // เอาสินค้าที่ชำระแล้ว (selected) ออกจากตะกร้า เก็บที่ไม่ได้เลือกไว้
+        S.setCart(S.getCart().filter(function (i) { return i.selected === false; }));
+        badge();
+
+        successScreen(order);
+      });
+
+      /* ================= success screen ================= */
+      function successScreen(order) {
+        window.scrollTo(0, 0);
+        root.innerHTML =
+          '<div class="co-done">' +
+          '  <div class="tick">✓</div>' +
+          '  <h1>สั่งซื้อสำเร็จ!</h1>' +
+          '  <p class="muted">ขอบคุณสำหรับการสั่งซื้อกับ Paopee</p>' +
+          '  <div class="oid">เลขที่คำสั่งซื้อ ' + esc(order.id) + '</div>' +
+          '  <div class="card co-sec" style="text-align:left;max-width:420px;margin:0 auto">' +
+          '    <div class="sum-row"><span>ยอดที่ชำระ</span><b style="color:var(--c-primary);font-size:18px">' + fmt(order.totalAmount) + '</b></div>' +
+          '    <div class="sum-row"><span>วิธีชำระเงิน</span><span>' + esc(order.paymentMethod) + '</span></div>' +
+          '    <div class="sum-row" style="margin-bottom:0"><span>สถานะ</span><span>' + esc(order.status) + '</span></div>' +
+          '  </div>' +
+          '  <div class="co-actions">' +
+          '    <a class="btn btn-primary" href="receipt.html?id=' + esc(order.id) + '">ดูใบเสร็จ</a>' +
+          '    <a class="btn btn-outline" href="orders.html">คำสั่งซื้อของฉัน</a>' +
+          '    <a class="btn btn-outline" href="index.html">ช้อปต่อ</a>' +
+          '  </div>' +
+          '</div>';
+      }
+    })();
+  </script>
+</body>
+</html>

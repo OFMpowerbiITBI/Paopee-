@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ร้านค้า — Paopee</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    .sl-wrap{padding-bottom:var(--space-9)}
+
+    /* banner + identity */
+    .sl-banner{position:relative;border-radius:var(--radius-lg);overflow:hidden;margin-top:var(--space-5);aspect-ratio:5/1.4;min-height:150px;background:var(--c-surface-2)}
+    .sl-banner img{width:100%;height:100%;object-fit:cover;display:block}
+    .sl-id{display:flex;align-items:flex-end;gap:var(--space-5);margin:-44px 0 var(--space-5);padding:0 var(--space-5);position:relative;z-index:1;flex-wrap:wrap}
+    .sl-id .logo{width:96px;height:96px;flex:0 0 96px;border-radius:var(--radius-md);overflow:hidden;background:var(--c-surface);border:3px solid var(--c-surface);box-shadow:var(--shadow-md)}
+    .sl-id .logo img{width:100%;height:100%;object-fit:cover}
+    .sl-id .meta{flex:1;min-width:220px;padding-bottom:4px}
+    .sl-id .meta h1{font-size:26px;margin:0 0 6px}
+    .sl-id .meta .row{display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap;color:var(--c-ink-2);font-size:14px}
+    .sl-id .meta .row b{color:var(--c-ink)}
+    .sl-id .meta .desc{color:var(--c-ink-2);font-size:14px;margin-top:8px;max-width:560px;line-height:1.6}
+    .sl-id .follow-wrap{padding-bottom:6px}
+
+    /* seller vouchers */
+    .sl-vc{margin:var(--space-6) 0}
+    .sl-vc h2{font-size:18px;margin-bottom:var(--space-4);display:flex;align-items:center;gap:8px}
+    .sl-vc-row{display:flex;gap:var(--space-4);flex-wrap:wrap}
+    .sl-tk{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-3) var(--space-4);border:1px solid var(--c-border);border-radius:var(--radius-md);background:var(--c-surface);box-shadow:var(--shadow-sm)}
+    .sl-tk .amt{font-family:var(--font-serif);font-size:20px;font-weight:700;color:var(--c-accent);white-space:nowrap}
+    .sl-tk .txt{font-size:13px;color:var(--c-ink-2);line-height:1.4}
+    .sl-tk .txt .code{font-family:ui-monospace,monospace;font-weight:700;color:var(--c-ink)}
+
+    /* toolbar */
+    .tb{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin:var(--space-6) 0 var(--space-5);flex-wrap:wrap;border-top:1px solid var(--c-border);padding-top:var(--space-5)}
+    .tb-chips{display:flex;gap:var(--space-2);flex-wrap:wrap;flex:1;min-width:0}
+    .tb-right{display:flex;align-items:center;gap:var(--space-3)}
+    .tb-right .cnt{color:var(--c-ink-3);font-size:13px}
+    .tb-right select{border:1px solid var(--c-border-strong);border-radius:var(--radius-sm);padding:8px 12px;font:inherit;background:var(--c-surface);cursor:pointer}
+    .tb-empty{padding:var(--space-8);text-align:center;color:var(--c-ink-3)}
+  </style>
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="container">
+    <div class="sl-wrap" id="seller"></div>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      var P = window.Paopee, S = P.state, D = window.PaopeeData;
+      var esc = P.escapeHtml, fmt = P.fmtBaht;
+      var root = document.getElementById('seller');
+      var id = P.qs('id');
+
+      var seller = P.data.sellerById(id);
+      if (!seller) {
+        root.innerHTML = '<div class="card empty" style="margin-top:48px"><div class="ico">🏬</div>' +
+          '<h2 style="font-family:var(--font-serif)">ไม่พบร้านค้านี้</h2>' +
+          '<p style="margin-top:20px"><a class="btn btn-primary" href="index.html">กลับหน้าแรก</a></p></div>';
+        return;
+      }
+
+      var allProducts = P.data.productsOfSeller(id);
+      var curCat = 'all';     // filter ตามหมวดหมู่
+      var curSort = 'rec';
+      var inStockOnly = false;
+
+      /* หมวดหมู่ที่ร้านนี้มีสินค้า */
+      var catIds = [];
+      allProducts.forEach(function (p) { if (catIds.indexOf(p.categoryId) < 0) catIds.push(p.categoryId); });
+
+      function sortProducts(list) {
+        var a = list.slice();
+        if (curSort === 'price_asc') a.sort(function (x, y) { return x.basePrice - y.basePrice; });
+        else if (curSort === 'price_desc') a.sort(function (x, y) { return y.basePrice - x.basePrice; });
+        else if (curSort === 'rating') a.sort(function (x, y) { return (y.ratingAvg || 0) - (x.ratingAvg || 0); });
+        else if (curSort === 'popular') a.sort(function (x, y) { return (y.reviewCount || 0) - (x.reviewCount || 0); });
+        else a.sort(function (x, y) { return ((y.ratingAvg || 0) * 10 + (y.reviewCount || 0)) - ((x.ratingAvg || 0) * 10 + (x.reviewCount || 0)); });
+        return a;
+      }
+
+      function idHtml() {
+        var following = S.isFollowing(seller.id);
+        var followers = Number(seller.followerCount || 0) + (following ? 1 : 0);
+        return '' +
+          '<div class="sl-banner"><img src="' + (seller.banner || '') + '" alt=""></div>' +
+          '<div class="sl-id">' +
+          '  <div class="logo"><img src="' + (seller.logo || '') + '" alt=""></div>' +
+          '  <div class="meta"><h1>' + esc(seller.name) + '</h1>' +
+          '    <div class="row"><span>⭐ <b>' + (seller.rating || '-') + '</b></span>' +
+          '      <span>ผู้ติดตาม <b>' + followers.toLocaleString('th-TH') + '</b></span>' +
+          '      <span>สินค้า <b>' + allProducts.length + '</b> รายการ</span>' +
+          '      <span>เปิดร้านตั้งแต่ ' + esc((seller.joinedDate || '').slice(0, 4)) + '</span></div>' +
+          (seller.description ? '<div class="desc">' + esc(seller.description) + '</div>' : '') +
+          '  </div>' +
+          '  <div class="follow-wrap"><button class="btn ' + (following ? 'btn-outline' : 'btn-primary') + '" data-follow>' +
+              (following ? '✓ กำลังติดตาม' : '+ ติดตามร้าน') + '</button></div>' +
+          '</div>';
+      }
+
+      function voucherHtml() {
+        var vs = (D.vouchers || []).filter(function (v) { return v.type === 'seller' && v.sellerId === id; });
+        if (!vs.length) return '';
+        var collected = S.getCollectedVouchers();
+        var row = vs.map(function (v) {
+          var got = collected.indexOf(v.id) >= 0;
+          var amt = v.discountKind === '%' ? 'ลด ' + v.discountValue + '%' : 'ลด ' + fmt(v.discountValue);
+          var min = v.minSpend > 0 ? 'ช้อปขั้นต่ำ ' + fmt(v.minSpend) : 'ไม่มีขั้นต่ำ';
+          return '<div class="sl-tk"><div class="amt">' + amt + '</div>' +
+            '<div class="txt"><span class="code">' + esc(v.code) + '</span><br>' + esc(min) + '</div>' +
+            (got ? '<button class="btn btn-outline btn-sm" disabled>✓ เก็บแล้ว</button>'
+                 : '<button class="btn btn-accent btn-sm" data-collect="' + v.id + '">เก็บโค้ด</button>') +
+            '</div>';
+        }).join('');
+        return '<div class="sl-vc"><h2>🎟️ โค้ดส่วนลดร้านนี้</h2><div class="sl-vc-row">' + row + '</div></div>';
+      }
+
+      function toolbarHtml(shownCount) {
+        var chips = '<button class="chip' + (curCat === 'all' ? ' is-active' : '') + '" data-cat="all">ทั้งหมด</button>';
+        chips += catIds.map(function (cid) {
+          var c = P.data.categoryById(cid);
+          return '<button class="chip' + (curCat === cid ? ' is-active' : '') + '" data-cat="' + cid + '">' +
+            (c ? c.icon + ' ' + esc(c.name) : cid) + '</button>';
+        }).join('');
+        chips += '<button class="chip' + (inStockOnly ? ' is-active' : '') + '" data-stock>มีของพร้อมส่ง</button>';
+        return '<div class="tb"><div class="tb-chips">' + chips + '</div>' +
+          '<div class="tb-right"><span class="cnt">' + shownCount + ' รายการ</span>' +
+          '<select data-sort>' +
+          '  <option value="rec"' + (curSort === 'rec' ? ' selected' : '') + '>แนะนำ</option>' +
+          '  <option value="popular"' + (curSort === 'popular' ? ' selected' : '') + '>ยอดนิยม</option>' +
+          '  <option value="rating"' + (curSort === 'rating' ? ' selected' : '') + '>คะแนนรีวิว</option>' +
+          '  <option value="price_asc"' + (curSort === 'price_asc' ? ' selected' : '') + '>ราคา: ต่ำ → สูง</option>' +
+          '  <option value="price_desc"' + (curSort === 'price_desc' ? ' selected' : '') + '>ราคา: สูง → ต่ำ</option>' +
+          '</select></div></div>';
+      }
+
+      function currentList() {
+        var list = allProducts;
+        if (curCat !== 'all') list = list.filter(function (p) { return p.categoryId === curCat; });
+        if (inStockOnly) list = list.filter(function (p) { return p.stockStatus !== 'out_of_stock'; });
+        return sortProducts(list);
+      }
+
+      function render() {
+        var list = currentList();
+        var grid = list.length
+          ? P.productGrid(list)
+          : '<div class="tb-empty">ไม่พบสินค้าตามเงื่อนไขที่เลือก</div>';
+        root.innerHTML = idHtml() + voucherHtml() + toolbarHtml(list.length) + grid;
+        var b = document.querySelector('[data-cart-badge]'); if (b) b.textContent = S.cartCount();
+      }
+
+      /* ---- events ---- */
+      root.addEventListener('click', function (e) {
+        var fl = e.target.closest('[data-follow]');
+        if (fl) { S.toggleFollow(seller.id); render(); return; }
+
+        var cl = e.target.closest('[data-collect]');
+        if (cl) { S.collectVoucher(cl.dataset.collect); render(); return; }
+
+        var cat = e.target.closest('[data-cat]');
+        if (cat) { curCat = cat.dataset.cat; render(); return; }
+
+        if (e.target.closest('[data-stock]')) { inStockOnly = !inStockOnly; render(); return; }
+      });
+      root.addEventListener('change', function (e) {
+        var s = e.target.closest('[data-sort]');
+        if (s) { curSort = s.value; render(); }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

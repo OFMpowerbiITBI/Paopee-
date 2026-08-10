@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ให้คะแนนสินค้า — Paopee</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    .rv-wrap{max-width:720px;margin:0 auto;padding:var(--space-6) 0 var(--space-9)}
+    .rv-back{display:inline-flex;margin-bottom:var(--space-4);font-size:14px}
+    .rv-intro{margin-bottom:var(--space-5)}
+    .rv-intro .oid{font-family:ui-monospace,monospace;font-weight:600}
+    .rv-card{padding:var(--space-5);margin-bottom:var(--space-5)}
+    .rv-prod{display:grid;grid-template-columns:64px 1fr;gap:var(--space-4);align-items:center;margin-bottom:var(--space-4)}
+    .rv-prod .thumb{width:64px;height:64px;border-radius:var(--radius-sm);overflow:hidden;background:var(--c-surface-2)}
+    .rv-prod .thumb img{width:100%;height:100%;object-fit:cover}
+    .rv-prod .nm{font-weight:600;line-height:1.4}
+    .rv-prod .nm a{color:var(--c-ink)}
+    .rv-prod .sh{color:var(--c-ink-3);font-size:13px}
+    .stars-input{display:inline-flex;gap:6px;font-size:30px;line-height:1;cursor:pointer;color:var(--c-border-strong);margin-bottom:var(--space-3)}
+    .stars-input span{transition:transform .1s}
+    .stars-input span:hover{transform:scale(1.15)}
+    .stars-input span.on{color:var(--c-star)}
+    .rv-rate-label{font-size:13px;color:var(--c-ink-2);margin-left:10px;vertical-align:6px}
+    .rv-card textarea{width:100%;border:1px solid var(--c-border-strong);border-radius:var(--radius-sm);padding:12px 14px;font:inherit;background:var(--c-bg);resize:vertical;min-height:88px}
+    .rv-card textarea:focus{outline:none;border-color:var(--c-primary);background:var(--c-surface)}
+    .rv-actions{margin-top:var(--space-4)}
+    .rv-done{display:flex;align-items:center;gap:10px;color:var(--c-success);font-weight:600;background:#E3F0E8;padding:12px 16px;border-radius:var(--radius-sm)}
+    .rv-pick a{display:block}
+    .rv-pick .card{padding:var(--space-4) var(--space-5);margin-bottom:var(--space-3);display:flex;justify-content:space-between;align-items:center}
+    .rv-pick .card .oid{font-family:ui-monospace,monospace;font-weight:600}
+  </style>
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="container">
+    <div class="rv-wrap">
+      <a class="rv-back" href="orders.html">← กลับไปคำสั่งซื้อของฉัน</a>
+      <div id="review"></div>
+    </div>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      var P = window.Paopee, S = P.state, D = window.PaopeeData;
+      var esc = P.escapeHtml, fmt = P.fmtBaht;
+      var root = document.getElementById('review');
+      var orderId = P.qs('order');
+
+      /* ---- login gate (พก order ไปด้วย) ---- */
+      if (!S.isLoggedIn()) { location.replace('login.html?next=' + encodeURIComponent('review.html' + (orderId ? '?order=' + orderId : ''))); return; }
+      var user = S.getUser();
+
+      var RATE_LABEL = { 1: 'แย่', 2: 'พอใช้', 3: 'ปานกลาง', 4: 'ดี', 5: 'ดีมาก' };
+
+      function itemsOf(o) {
+        if (o.items && o.items.length) return o.items;
+        return (D.order_items || []).filter(function (oi) { return oi.orderId === o.id; });
+      }
+      function imgOf(pr) { if (!pr) return { src: '', fb: '' }; var r = P.data.photoUrl(pr), s = P.data.primaryImage(pr); return { src: r || s, fb: s }; }
+      function myReviews() { return S.getReviews(); }
+      function writeReviews(list) { try { localStorage.setItem('paopee_v1_reviews', JSON.stringify(list)); } catch (e) {} }
+      function reviewed(productId) {
+        return myReviews().some(function (r) { return r.productId === productId && r.userId === user.id; });
+      }
+
+      /* ================= no order → เลือกจากออเดอร์ที่ "สำเร็จ" ================= */
+      if (!orderId) {
+        var done = S.getOrders().filter(function (o) { return o.userId === user.id && o.status === 'สำเร็จ'; })
+          .slice().sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); });
+        if (!done.length) {
+          root.innerHTML = '<div class="card empty"><div class="ico">⭐</div>' +
+            '<h2 style="font-family:var(--font-serif)">ยังไม่มีรายการให้รีวิว</h2>' +
+            '<p>รีวิวได้เมื่อคำสั่งซื้อมีสถานะ “สำเร็จ”</p>' +
+            '<p style="margin-top:20px"><a class="btn btn-primary" href="orders.html">ดูคำสั่งซื้อของฉัน</a></p></div>';
+          return;
+        }
+        root.innerHTML = '<h1>ให้คะแนนสินค้า</h1><p class="muted" style="margin-top:-8px">เลือกคำสั่งซื้อที่ต้องการรีวิว</p>' +
+          '<div class="rv-pick" style="margin-top:24px">' + done.map(function (o) {
+            var n = itemsOf(o).length;
+            return '<a href="review.html?order=' + esc(o.id) + '"><div class="card">' +
+              '<span><span class="oid">' + esc(o.id) + '</span> · ' + n + ' รายการ</span>' +
+              '<span class="btn btn-outline btn-sm">รีวิว →</span></div></a>';
+          }).join('') + '</div>';
+        return;
+      }
+
+      /* ================= review a specific order ================= */
+      var order = S.getOrders().find(function (o) { return o.id === orderId; });
+      function notice(msg, cta) {
+        root.innerHTML = '<div class="card empty"><div class="ico">⭐</div>' +
+          '<h2 style="font-family:var(--font-serif)">' + esc(msg) + '</h2>' +
+          (cta || '') + '</div>';
+      }
+      if (!order || order.userId !== user.id) { notice('ไม่พบคำสั่งซื้อนี้', '<p style="margin-top:20px"><a class="btn btn-primary" href="orders.html">คำสั่งซื้อของฉัน</a></p>'); return; }
+      if (order.status !== 'สำเร็จ') { notice('รีวิวได้เมื่อคำสั่งซื้อสำเร็จแล้ว', '<p class="muted">สถานะปัจจุบัน: ' + esc(order.status) + '</p><p style="margin-top:20px"><a class="btn btn-primary" href="orders.html">คำสั่งซื้อของฉัน</a></p>'); return; }
+
+      var items = itemsOf(order);
+      // รวมสินค้าซ้ำ (productId เดียวกัน) เป็นชิ้นเดียวสำหรับรีวิว
+      var seen = {}, uniq = [];
+      items.forEach(function (it) { if (!seen[it.productId]) { seen[it.productId] = 1; uniq.push(it); } });
+
+      function cardHtml(it) {
+        var pr = P.data.productById(it.productId);
+        var im = imgOf(pr);
+        var sellerName = (P.data.sellerById(it.sellerId) || {}).name || '';
+        var head =
+          '<div class="rv-prod">' +
+          '  <a class="thumb" href="product.html?id=' + it.productId + '"><img src="' + im.src + '" alt="" onerror="this.onerror=null;this.src=\'' + im.fb + '\'"></a>' +
+          '  <div><div class="nm"><a href="product.html?id=' + it.productId + '">' + esc(it.productNameSnapshot || (pr ? pr.name : 'สินค้า')) + '</a></div>' +
+          '  <div class="sh">🏬 ' + esc(sellerName) + '</div></div>' +
+          '</div>';
+        if (reviewed(it.productId)) {
+          return '<div class="card rv-card" data-pid="' + it.productId + '">' + head +
+            '<div class="rv-done">✓ คุณรีวิวสินค้านี้แล้ว ขอบคุณค่ะ</div></div>';
+        }
+        return '<div class="card rv-card" data-pid="' + it.productId + '" data-sid="' + esc(it.sellerId) + '" data-rating="0">' + head +
+          '<div class="stars-input" role="radiogroup" aria-label="ให้คะแนน">' +
+          [1, 2, 3, 4, 5].map(function (n) { return '<span data-star="' + n + '" role="radio" aria-label="' + n + ' ดาว">★</span>'; }).join('') +
+          '<span class="rv-rate-label"></span></div>' +
+          '<textarea placeholder="เล่าประสบการณ์การใช้งานสินค้าชิ้นนี้ (ไม่บังคับ)"></textarea>' +
+          '<div class="rv-actions"><button class="btn btn-primary btn-sm" data-submit>ส่งรีวิว</button></div>' +
+          '</div>';
+      }
+
+      root.innerHTML =
+        '<div class="rv-intro"><h1>ให้คะแนนสินค้า</h1>' +
+        '<p class="muted" style="margin-top:-8px">คำสั่งซื้อ <span class="oid">' + esc(order.id) + '</span> · ' + uniq.length + ' รายการ</p></div>' +
+        uniq.map(cardHtml).join('');
+
+      /* ---- star selection ---- */
+      root.addEventListener('click', function (e) {
+        var star = e.target.closest('[data-star]');
+        if (star) {
+          var card = star.closest('.rv-card');
+          var val = +star.dataset.star;
+          card.dataset.rating = val;
+          card.querySelectorAll('[data-star]').forEach(function (s) { s.classList.toggle('on', +s.dataset.star <= val); });
+          card.querySelector('.rv-rate-label').textContent = RATE_LABEL[val] || '';
+          return;
+        }
+        var btn = e.target.closest('[data-submit]');
+        if (btn) {
+          var c = btn.closest('.rv-card');
+          var rating = +c.dataset.rating;
+          if (!rating) { alert('กรุณาเลือกจำนวนดาวก่อนส่งรีวิว'); return; }
+          var pid = c.dataset.pid;
+          var comment = (c.querySelector('textarea').value || '').trim();
+          var list = myReviews();
+          list.unshift({
+            id: 'rv' + Date.now(),
+            productId: pid, sellerId: c.dataset.sid,
+            userId: user.id, userName: user.name || 'ผู้ใช้',
+            rating: rating, comment: comment,
+            date: new Date().toISOString().slice(0, 10)
+          });
+          writeReviews(list);
+          c.innerHTML = c.querySelector('.rv-prod').outerHTML + '<div class="rv-done">✓ ส่งรีวิวเรียบร้อย ขอบคุณสำหรับ ' + rating + ' ดาว!</div>';
+        }
+      });
+
+      /* ---- hover preview บนดาว ---- */
+      root.addEventListener('mouseover', function (e) {
+        var star = e.target.closest('[data-star]');
+        if (!star) return;
+        var card = star.closest('.rv-card'), val = +star.dataset.star;
+        card.querySelectorAll('[data-star]').forEach(function (s) { s.style.color = (+s.dataset.star <= val) ? 'var(--c-star)' : ''; });
+      });
+      root.addEventListener('mouseout', function (e) {
+        var star = e.target.closest('[data-star]');
+        if (!star) return;
+        var card = star.closest('.rv-card');
+        card.querySelectorAll('[data-star]').forEach(function (s) { s.style.color = ''; });
+      });
+    })();
+  </script>
+</body>
+</html>

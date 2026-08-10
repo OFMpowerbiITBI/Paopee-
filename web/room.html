@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ช้อปตามห้อง — Paopee</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    .rm-wrap{padding-bottom:var(--space-9)}
+    .crumb{font-size:13px;color:var(--c-ink-3);margin:var(--space-5) 0 var(--space-4)}
+    .crumb a{color:var(--c-ink-2)}
+    .crumb .sep{margin:0 6px}
+
+    /* room picker */
+    .rm-intro{margin:var(--space-6) 0 var(--space-5)}
+    .rm-intro h1{font-size:28px;margin:0 0 6px}
+    .rm-intro p{color:var(--c-ink-2)}
+    .rm-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-5)}
+    .rm-pick a{position:relative;display:block;border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-sm);aspect-ratio:4/3;color:#fff;transition:transform .14s,box-shadow .14s}
+    .rm-pick a:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+    .rm-pick .bg{position:absolute;inset:0;background-size:cover;background-position:center}
+    .rm-pick .ov{position:absolute;inset:0;background:linear-gradient(180deg,rgba(27,42,74,.05),rgba(27,42,74,.72))}
+    .rm-pick .txt{position:absolute;left:0;right:0;bottom:0;padding:var(--space-5)}
+    .rm-pick .txt .ic{font-size:30px}
+    .rm-pick .txt .nm{font-family:var(--font-serif);font-size:22px;font-weight:700;margin-top:4px}
+    .rm-pick .txt .n{font-size:13px;color:#E6E9F0;opacity:.95}
+    .rm-sim-cta{margin-top:var(--space-6)}
+
+    /* room detail */
+    .rm-head{display:flex;align-items:center;gap:var(--space-5);padding:var(--space-6);border-radius:var(--radius-lg);background-size:cover;background-position:center;position:relative;overflow:hidden;color:#fff;margin-bottom:var(--space-5)}
+    .rm-head .ov{position:absolute;inset:0;background:linear-gradient(120deg,rgba(27,42,74,.82),rgba(27,42,74,.5))}
+    .rm-head .in{position:relative;display:flex;align-items:center;gap:var(--space-5);width:100%;flex-wrap:wrap}
+    .rm-head .ic{font-size:44px;line-height:1}
+    .rm-head h1{font-size:28px;margin:0;color:#fff}
+    .rm-head .sub{color:#E6E9F0;font-size:14px;margin-top:4px}
+    .rm-head .simbtn{margin-left:auto}
+
+    .tb{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin:var(--space-5) 0;flex-wrap:wrap}
+    .tb-chips{display:flex;gap:var(--space-2);flex-wrap:wrap;flex:1;min-width:0}
+    .tb-right{display:flex;align-items:center;gap:var(--space-3)}
+    .tb-right .cnt{color:var(--c-ink-3);font-size:13px}
+    .tb-right select{border:1px solid var(--c-border-strong);border-radius:var(--radius-sm);padding:8px 12px;font:inherit;background:var(--c-surface);cursor:pointer}
+    .tb-empty{padding:var(--space-8);text-align:center;color:var(--c-ink-3)}
+    @media (max-width:760px){.rm-pick{grid-template-columns:1fr 1fr}}
+    @media (max-width:520px){.rm-pick{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="container">
+    <div class="rm-wrap" id="room"></div>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      var P = window.Paopee, S = P.state, D = window.PaopeeData;
+      var esc = P.escapeHtml, fmt = P.fmtBaht;
+      var root = document.getElementById('room');
+      var roomId = P.qs('room');
+
+      var room = roomId ? (D.rooms || []).find(function (r) { return r.id === roomId; }) : null;
+
+      function productsOfRoom(rid) {
+        return (D.products || []).filter(function (p) { return (p.roomIds || []).indexOf(rid) >= 0; });
+      }
+
+      /* ---------- ไม่ระบุห้อง → เลือกห้อง ---------- */
+      if (!room) {
+        var cards = (D.rooms || []).map(function (r) {
+          var n = productsOfRoom(r.id).length;
+          return '<a href="room.html?room=' + r.id + '">' +
+            '<div class="bg" style="background-image:url(\'' + (r.image || '') + '\')"></div><div class="ov"></div>' +
+            '<div class="txt"><div class="ic">' + r.icon + '</div><div class="nm">' + esc(r.name) + '</div>' +
+            '<div class="n">' + n + ' รายการ</div></div></a>';
+        }).join('');
+        root.innerHTML = '<div class="crumb"><a href="index.html">หน้าแรก</a><span class="sep">›</span>ช้อปตามห้อง</div>' +
+          '<div class="rm-intro"><h1>🏠 ช้อปตามห้อง</h1><p>เลือกห้องที่อยากจัด แล้วดูเฟอร์นิเจอร์ที่เข้ากับห้องนั้นจากทุกร้าน</p></div>' +
+          '<div class="rm-pick">' + cards + '</div>' +
+          '<div class="rm-sim-cta"><a class="btn btn-accent" href="roomsim.html">✨ ลองจำลองจัดห้องแบบอินเทอร์แอกทีฟ</a></div>';
+        var b0 = document.querySelector('[data-cart-badge]'); if (b0) b0.textContent = S.cartCount();
+        return;
+      }
+
+      var allProducts = productsOfRoom(roomId);
+      var curCat = 'all';
+      var curSort = 'rec';
+      var inStockOnly = false;
+
+      var catIds = [];
+      allProducts.forEach(function (p) { if (catIds.indexOf(p.categoryId) < 0) catIds.push(p.categoryId); });
+
+      function sortProducts(list) {
+        var a = list.slice();
+        if (curSort === 'price_asc') a.sort(function (x, y) { return x.basePrice - y.basePrice; });
+        else if (curSort === 'price_desc') a.sort(function (x, y) { return y.basePrice - x.basePrice; });
+        else if (curSort === 'rating') a.sort(function (x, y) { return (y.ratingAvg || 0) - (x.ratingAvg || 0); });
+        else if (curSort === 'popular') a.sort(function (x, y) { return (y.reviewCount || 0) - (x.reviewCount || 0); });
+        else a.sort(function (x, y) { return ((y.ratingAvg || 0) * 10 + (y.reviewCount || 0)) - ((x.ratingAvg || 0) * 10 + (x.reviewCount || 0)); });
+        return a;
+      }
+      function currentList() {
+        var list = allProducts;
+        if (curCat !== 'all') list = list.filter(function (p) { return p.categoryId === curCat; });
+        if (inStockOnly) list = list.filter(function (p) { return p.stockStatus !== 'out_of_stock'; });
+        return sortProducts(list);
+      }
+
+      function headHtml() {
+        return '<div class="crumb"><a href="index.html">หน้าแรก</a><span class="sep">›</span>' +
+          '<a href="room.html">ช้อปตามห้อง</a><span class="sep">›</span>' + esc(room.name) + '</div>' +
+          '<div class="rm-head" style="background-image:url(\'' + (room.image || '') + '\')"><div class="ov"></div>' +
+          '<div class="in"><span class="ic">' + room.icon + '</span>' +
+          '<div><h1>' + esc(room.name) + '</h1><div class="sub">' + allProducts.length + ' รายการที่เข้ากับห้องนี้</div></div>' +
+          '<a class="btn btn-accent simbtn" href="roomsim.html?room=' + roomId + '">✨ จำลองจัดห้องนี้</a></div></div>';
+      }
+      function toolbarHtml(shownCount) {
+        var chips = '<button class="chip' + (curCat === 'all' ? ' is-active' : '') + '" data-cat="all">ทั้งหมด</button>';
+        chips += catIds.map(function (cid) {
+          var c = P.data.categoryById(cid);
+          return '<button class="chip' + (curCat === cid ? ' is-active' : '') + '" data-cat="' + cid + '">' +
+            (c ? c.icon + ' ' + esc(c.name) : cid) + '</button>';
+        }).join('');
+        chips += '<button class="chip' + (inStockOnly ? ' is-active' : '') + '" data-stock>มีของพร้อมส่ง</button>';
+        return '<div class="tb"><div class="tb-chips">' + chips + '</div>' +
+          '<div class="tb-right"><span class="cnt">' + shownCount + ' รายการ</span>' +
+          '<select data-sort>' +
+          '  <option value="rec"' + (curSort === 'rec' ? ' selected' : '') + '>แนะนำ</option>' +
+          '  <option value="popular"' + (curSort === 'popular' ? ' selected' : '') + '>ยอดนิยม</option>' +
+          '  <option value="rating"' + (curSort === 'rating' ? ' selected' : '') + '>คะแนนรีวิว</option>' +
+          '  <option value="price_asc"' + (curSort === 'price_asc' ? ' selected' : '') + '>ราคา: ต่ำ → สูง</option>' +
+          '  <option value="price_desc"' + (curSort === 'price_desc' ? ' selected' : '') + '>ราคา: สูง → ต่ำ</option>' +
+          '</select></div></div>';
+      }
+      function render() {
+        var list = currentList();
+        var grid = list.length ? P.productGrid(list) : '<div class="tb-empty">ไม่พบสินค้าตามเงื่อนไขที่เลือก</div>';
+        root.innerHTML = headHtml() + toolbarHtml(list.length) + grid;
+        var b = document.querySelector('[data-cart-badge]'); if (b) b.textContent = S.cartCount();
+      }
+
+      root.addEventListener('click', function (e) {
+        var cat = e.target.closest('[data-cat]');
+        if (cat) { curCat = cat.dataset.cat; render(); return; }
+        if (e.target.closest('[data-stock]')) { inStockOnly = !inStockOnly; render(); return; }
+      });
+      root.addEventListener('change', function (e) {
+        var s = e.target.closest('[data-sort]');
+        if (s) { curSort = s.value; render(); }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

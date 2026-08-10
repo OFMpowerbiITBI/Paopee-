@@ -1,0 +1,8 @@
+﻿id,code,type,seller_id,discount_kind,discount_value,max_discount,min_spend,expiry
+vc_plat1,PAOPEE100,platform,,บาท,100,100,1000,2026-12-31
+vc_plat2,NEW10,platform,,%,10,500,2000,2026-12-31
+vc_ship1,FREESHIP,shipping,,บาท,60,60,0,2026-12-31
+vc_ship2,SHIP40,shipping,,บาท,40,40,500,2026-12-31
+vc_s2,TEAK5,seller,s2,%,5,1500,5000,2026-10-31
+vc_s5,COZY300,seller,s5,บาท,300,300,3000,2026-11-30
+vc_s1,BAAN200,seller,s1,บาท,200,200,2000,2026-11-15

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>pricing.js — tests</title>
+  <!-- โหลด module ที่กำลังจะเขียน (ตอนนี้ยังไม่มี → RED) -->
+  <script src="pricing.js"></script>
+  <style>
+    body { font: 14px/1.5 ui-monospace, monospace; padding: 24px; background:#0f172a; color:#e2e8f0; }
+    .pass { color:#34d399; } .fail { color:#f87171; } .sum { font-size:18px; margin-bottom:12px; }
+  </style>
+</head>
+<body>
+  <div class="sum" id="sum"></div>
+  <pre id="out"></pre>
+  <script>
+    (function () {
+      var results = [];
+      function assertEq(name, got, want) {
+        var ok = JSON.stringify(got) === JSON.stringify(want);
+        results.push({ name: name, ok: ok, got: got, want: want });
+      }
+      var P = (window.Paopee && window.Paopee.pricing) || null;
+
+      /* ---- expected values คำนวณมือจาก spec (independent source of truth) ---- */
+      if (P) {
+        var pc = P.priceCart;
+
+        // T1 subtotal = Σ price*qty
+        assertEq('T1 subtotal รวม price*qty ทุก row',
+          pc([{ price: 1000, qty: 2, sellerId: 's1' }, { price: 500, qty: 1, sellerId: 's1' }], {}).subtotal,
+          2500);
+
+        // T2 ส่งฟรีต่อร้านเมื่อยอดร้าน ≥ 2000 ไม่งั้นคิด 40
+        var t2 = pc([{ price: 2500, qty: 1, sellerId: 's1' }, { price: 500, qty: 1, sellerId: 's2' }], {});
+        assertEq('T2 shippingTotal = 0(s1) + 40(s2)', t2.shippingTotal, 40);
+        assertEq('T2 group s1 ship=0', t2.groups.find(function (g) { return g.sellerId === 's1'; }).ship, 0);
+        assertEq('T2 group s2 ship=40', t2.groups.find(function (g) { return g.sellerId === 's2'; }).ship, 40);
+
+        // T3 voucher % ทั้งบิล ติด cap maxDiscount: 10% ของ 2500 = 250 → cap 200
+        assertEq('T3 platform % ติด cap maxDiscount',
+          pc([{ price: 2500, qty: 1, sellerId: 's1' }], { platform: { discountKind: '%', discountValue: 10, maxDiscount: 200 } }).platformDiscount,
+          200);
+
+        // T4 ไม่ถึง minSpend → ไม่ลด (eligibility อยู่ในตัว module)
+        assertEq('T4 minSpend ไม่ถึง → 0',
+          pc([{ price: 2500, qty: 1, sellerId: 's1' }], { platform: { discountKind: 'baht', discountValue: 300, minSpend: 5000 } }).platformDiscount,
+          0);
+
+        // T5 ส่วนลดค่าส่ง cap ที่ shipTotal: voucher 100 แต่ค่าส่งจริง 40 → 40
+        var t5 = pc([{ price: 500, qty: 1, sellerId: 's2' }], { shipping: { discountKind: 'baht', discountValue: 100 } });
+        assertEq('T5 shippingDiscount cap ที่ shippingTotal', t5.shippingDiscount, 40);
+        assertEq('T5 grandTotal = 500 + 40 − 40', t5.grandTotal, 500);
+
+        // T6 grandTotal ไม่ติดลบ (clamp ≥ 0): 100 + 40 − 1000 → 0
+        assertEq('T6 grandTotal clamp ≥ 0',
+          pc([{ price: 100, qty: 1, sellerId: 's1' }], { platform: { discountKind: 'baht', discountValue: 1000 } }).grandTotal,
+          0);
+
+        // T7 seller voucher ลงเฉพาะร้านนั้น: 10% ของ s2 (500) = 50, s1 ไม่โดน
+        var t7 = pc([{ price: 2000, qty: 1, sellerId: 's1' }, { price: 500, qty: 1, sellerId: 's2' }],
+          { seller: { s2: { discountKind: '%', discountValue: 10 } } });
+        assertEq('T7 sellerDiscount รวม = 50', t7.sellerDiscount, 50);
+        assertEq('T7 s2 sellerDiscount = 50', t7.groups.find(function (g) { return g.sellerId === 's2'; }).sellerDiscount, 50);
+        assertEq('T7 s1 sellerDiscount = 0', t7.groups.find(function (g) { return g.sellerId === 's1'; }).sellerDiscount, 0);
+
+        // T8 ปัดเศษ: 10% ของ 1995 = 199.5 → 200
+        assertEq('T8 ปัดเศษ 199.5 → 200',
+          pc([{ price: 1995, qty: 1, sellerId: 's1' }], { platform: { discountKind: '%', discountValue: 10 } }).platformDiscount,
+          200);
+      }
+
+      /* ---------------- render ---------------- */
+      var pass = results.filter(function (r) { return r.ok; }).length;
+      var fail = results.length - pass;
+      var sum = document.getElementById('sum');
+      if (!P) { sum.className = 'fail'; sum.textContent = '✗ window.Paopee.pricing ไม่มี — pricing.js ยังไม่ถูกโหลด (RED)'; console.log('TEST_SUMMARY: RED — pricing.js missing'); return; }
+      sum.innerHTML = (fail === 0 ? '<span class="pass">✓ ทั้งหมดผ่าน</span> ' : '<span class="fail">✗ มี fail</span> ') + pass + ' passed, ' + fail + ' failed';
+      document.getElementById('out').innerHTML = results.map(function (r) {
+        return (r.ok ? '<span class="pass">✓</span> ' : '<span class="fail">✗</span> ') + r.name +
+          (r.ok ? '' : '\n    got=' + JSON.stringify(r.got) + '\n    want=' + JSON.stringify(r.want));
+      }).join('\n');
+      console.log('TEST_SUMMARY: ' + pass + ' passed, ' + fail + ' failed');
+      results.forEach(function (r) { if (!r.ok) console.log('FAIL: ' + r.name + ' got=' + JSON.stringify(r.got) + ' want=' + JSON.stringify(r.want)); });
+    })();
+  </script>
+</body>
+</html>

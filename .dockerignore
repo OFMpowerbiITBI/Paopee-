@@ -1,0 +1,10 @@
+# ขึ้น image เฉพาะ web/ — ที่เหลือไม่จำเป็นและบางส่วนห้ามหลุด
+db/
+docs/
+tools/
+*.md
+.git/
+node_modules/
+Dockerfile
+docker-compose.yml
+.dockerignore

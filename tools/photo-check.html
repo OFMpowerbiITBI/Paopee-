@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ตรวจรูปสินค้า — Paopee</title>
+<style>
+  :root{--ink:#1D1B18;--ink2:#5E5A54;--ink3:#8A857D;--line:#E3DDD3;
+        --paper:#FBF7F2;--card:#fff;--primary:#1B2A4A;--warn:#B4433A;--ok:#2E7D6B}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font:15px/1.55 "IBM Plex Sans Thai","Noto Sans Thai",-apple-system,"Segoe UI",Tahoma,sans-serif}
+  header{padding:18px 22px;background:var(--card);border-bottom:1px solid var(--line);
+    position:sticky;top:0;z-index:5}
+  header h1{margin:0;font-size:18px}
+  header p{margin:5px 0 0;font-size:13px;color:var(--ink2);max-width:760px;line-height:1.6}
+  .bar{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  button{font:inherit;font-size:13px;padding:8px 13px;border-radius:6px;
+    border:1px solid var(--line);background:#fff;cursor:pointer}
+  button:hover{border-color:var(--primary)}
+  button.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .stat{font-size:13px;color:var(--ink2)}
+  .stat b{color:var(--warn)}
+
+  main{padding:18px 22px;display:grid;gap:14px;
+    grid-template-columns:repeat(auto-fill,minmax(310px,1fr))}
+  .item{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .item.bad{border-color:var(--warn);box-shadow:0 0 0 2px rgba(180,67,58,.12)}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+  .pane{background:#fff;position:relative}
+  .pane img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+  .pane.render img{object-fit:contain;background:#fff}
+  .tag{position:absolute;left:6px;top:6px;font-size:10.5px;padding:2px 7px;border-radius:20px;
+    background:rgba(0,0,0,.62);color:#fff}
+  .body{padding:11px 13px}
+  .nm{font-size:13.5px;line-height:1.4;margin-bottom:6px}
+  .id{font:11px ui-monospace,Menlo,monospace;color:var(--ink3)}
+  .tok{display:flex;gap:6px;margin-top:9px}
+  .tok input{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:6px;
+    font:11px ui-monospace,Menlo,monospace}
+  .mark{display:flex;gap:6px;margin-top:8px}
+  .mark button{flex:1;padding:6px;font-size:12px}
+  .mark button.on{background:var(--warn);color:#fff;border-color:var(--warn)}
+
+  .out{padding:0 22px 28px}
+  textarea{width:100%;height:220px;padding:12px;border:1px solid var(--line);border-radius:8px;
+    font:12px/1.5 ui-monospace,Menlo,monospace;background:#FBFAF8}
+  .hint{font-size:12.5px;color:var(--ink3);line-height:1.65;margin:10px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>ตรวจรูปสินค้า</h1>
+  <p>
+    เทียบรูปจาก Unsplash กับภาพที่ระบบเรนเดอร์จากขนาดจริง ถ้าสองฝั่งเป็นคนละอย่าง
+    แปลว่า token ชี้ไปรูปผิด — กด <b>รูปผิด</b> แล้วใส่ token ใหม่ หรือเว้นว่างไว้เพื่อใช้ภาพเรนเดอร์แทน
+  </p>
+  <div class="bar">
+    <button id="all">แสดงทั้งหมด</button>
+    <button id="onlyBad">เฉพาะที่ทำเครื่องหมายไว้</button>
+    <button id="gen" class="primary">สร้างโค้ดสำหรับ app.js</button>
+    <span class="stat" id="stat"></span>
+  </div>
+</header>
+
+<main id="grid"></main>
+
+<div class="out">
+  <textarea id="out" readonly placeholder="กดปุ่ม สร้างโค้ด แล้วคัดลอกไปวางทับ productPhotos ใน web/app.js"></textarea>
+  <p class="hint">
+    วางทับตัวแปร <code>productPhotos</code> ใน <code>web/app.js</code> ·
+    SKU ที่ไม่มี token จะใช้ภาพเรนเดอร์จาก <code>web/images/</code> โดยอัตโนมัติ<br>
+    หา token ใหม่ได้จาก unsplash.com — เปิดรูปที่ต้องการ ดู URL
+    <code>unsplash.com/photos/xxxx-<b>ตรงนี้คือ token</b></code>
+    หรือคลิกขวาที่รูป คัดลอก URL แล้วตัดเอาส่วนหลัง <code>photo-</code>
+  </p>
+</div>
+
+<script src="../web/data.js"></script>
+<script src="../web/app.js"></script>
+<script>
+/**
+ * ตรวจรูปสินค้าทีละ 32 รายการในหน้าจอเดียว
+ * ------------------------------------------------------------------------
+ * ทำไมต้องมี: รูปสินค้าดึงจาก Unsplash ด้วย token ที่เก็บไว้ใน app.js
+ * ไม่มีอะไรรับประกันว่า token นั้นชี้ไปรูปที่ตรงกับสินค้า และรูปบน Unsplash
+ * ถูกลบหรือเปลี่ยนได้ตลอด เคยเจอมาแล้วว่า "ตู้ลิ้นชักไม้สัก" กลายเป็น
+ * ร้านขายฟักทองฮาโลวีน
+ *
+ * เครื่องมือนี้วางรูป Unsplash ไว้ข้างภาพที่ระบบเรนเดอร์จากขนาดจริง
+ * ถ้าสองฝั่งเป็นคนละอย่างก็เห็นทันทีโดยไม่ต้องเปิดทีละหน้า
+ */
+(function () {
+  'use strict';
+
+  var P = window.Paopee, D = window.PaopeeData;
+  var products = (D && D.products) || [];
+  var tokens = {};
+  var bad = {};
+  var grid = document.getElementById('grid');
+
+  // ดึง token ปัจจุบันจาก URL ที่ app.js ประกอบให้
+  products.forEach(function (p) {
+    var url = P.data.photoUrl(p) || '';
+    var m = url.match(/photo-([^?]+)/);
+    tokens[p.id] = m ? m[1] : '';
+  });
+
+  function stat() {
+    var n = Object.keys(bad).filter(function (k) { return bad[k]; }).length;
+    document.getElementById('stat').innerHTML = products.length + ' รายการ · ทำเครื่องหมายว่าผิด <b>' + n + '</b>';
+  }
+
+  function render(filter) {
+    grid.innerHTML = products.filter(function (p) {
+      return filter !== 'bad' || bad[p.id];
+    }).map(function (p) {
+      var t = tokens[p.id];
+      var uns = t ? 'https://images.unsplash.com/photo-' + t + '?w=600&h=450&fit=crop&q=80' : '';
+      var rend = '../web/images/' + p.id + '.jpg';
+      return '' +
+        '<div class="item' + (bad[p.id] ? ' bad' : '') + '" data-id="' + p.id + '">' +
+          '<div class="pair">' +
+            '<div class="pane"><span class="tag">Unsplash</span>' +
+              (uns ? '<img src="' + uns + '" alt="" loading="lazy" ' +
+                     'onerror="this.onerror=null;this.src=\'' + rend + '\'">'
+                   : '<img src="' + rend + '" alt="">') +
+            '</div>' +
+            '<div class="pane render"><span class="tag">เรนเดอร์จากขนาดจริง</span>' +
+              '<img src="' + rend + '" alt="" loading="lazy"></div>' +
+          '</div>' +
+          '<div class="body">' +
+            '<div class="nm">' + P.escapeHtml(p.name) + '</div>' +
+            '<div class="id">' + p.id + ' · ' + p.basePrice.toLocaleString('th-TH') + ' ฿</div>' +
+            '<div class="tok"><input value="' + t + '" placeholder="เว้นว่าง = ใช้ภาพเรนเดอร์"></div>' +
+            '<div class="mark"><button class="' + (bad[p.id] ? 'on' : '') + '">' +
+              (bad[p.id] ? '✓ ทำเครื่องหมายว่าผิดแล้ว' : 'รูปผิด') + '</button></div>' +
+          '</div>' +
+        '</div>';
+    }).join('');
+
+    Array.prototype.forEach.call(grid.querySelectorAll('.item'), function (el) {
+      var id = el.getAttribute('data-id');
+      el.querySelector('input').addEventListener('input', function () {
+        tokens[id] = this.value.trim();
+      });
+      el.querySelector('.mark button').addEventListener('click', function () {
+        bad[id] = !bad[id];
+        render(filter);
+        stat();
+      });
+    });
+    stat();
+  }
+
+  document.getElementById('all').addEventListener('click', function () { render('all'); });
+  document.getElementById('onlyBad').addEventListener('click', function () { render('bad'); });
+
+  document.getElementById('gen').addEventListener('click', function () {
+    var lines = products.map(function (p) {
+      var t = tokens[p.id];
+      if (!t) return "    // " + p.id + ": ไม่มีรูป ใช้ภาพเรนเดอร์จาก images/" + p.id + ".jpg  (" + p.name + ")";
+      return "    " + p.id + ": '" + t + "', // " + p.name;
+    }).join('\n');
+    document.getElementById('out').value =
+      '  var productPhotos = {\n' + lines + '\n  };';
+    document.getElementById('out').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  render('all');
+})();
+</script>
+</body>
+</html>

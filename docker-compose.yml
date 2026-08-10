@@ -1,0 +1,24 @@
+# Paopee
+#
+#   docker compose up -d --build     เริ่ม
+#   docker compose logs -f           ดู log
+#   docker compose down              หยุด
+#
+# เปิด http://localhost:8080
+
+services:
+  web:
+    build: .
+    image: paopee:latest
+    container_name: paopee-web
+    ports:
+      # ซ้ายคือพอร์ตบนเครื่อง เปลี่ยนได้ถ้า 8080 ถูกใช้อยู่
+      - "8080:80"
+    restart: unless-stopped
+    # เว็บ static ไม่ต้องเขียนอะไรลงดิสก์
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+    security_opt:
+      - no-new-privileges:true

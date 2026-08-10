@@ -1,0 +1,35 @@
+﻿id,product_id,alt,is_primary,image,sort_order
+p01_img1,p01,โซฟา Muji,true,,1
+p01_img2,p01,โซฟา Muji,false,,2
+p02_img1,p02,โต๊ะกาแฟ Nara,true,,1
+p03_img1,p03,ชั้นวาง Loft,true,,1
+p04_img1,p04,โต๊ะไม้สัก,true,,1
+p05_img1,p05,เก้าอี้ไม้สัก,true,,1
+p06_img1,p06,ตู้ลิ้นชักไม้สัก,true,,1
+p07_img1,p07,เตียง Fjord,true,,1
+p08_img1,p08,อาร์มแชร์ Oslo,true,,1
+p09_img1,p09,โต๊ะข้าง Bergen,true,,1
+p10_img1,p10,โคมไฟ Arc,true,,1
+p11_img1,p11,โคมไฟ Globe,true,,1
+p12_img1,p12,โคมไฟ Halo,true,,1
+p13_img1,p13,โซฟาเบด Nap,true,,1
+p14_img1,p14,โซฟา Cloud,true,,1
+p15_img1,p15,หมอนอิง,true,,1
+p16_img1,p16,พรมทอมือ,true,,1
+p17_img1,p17,ตู้เสื้อผ้า Grid,true,,1
+p18_img1,p18,โต๊ะทำงาน Focus,true,,1
+p19_img1,p19,เก้าอี้ Support,true,,1
+p20_img1,p20,ชั้นวาง Cube,true,,1
+p21_img1,p21,สตูลบาร์,true,,1
+p22_img1,p22,กระจก Luna,true,,1
+p23_img1,p23,เตียง Mini,true,,1
+p24_img1,p24,ที่นอนพ็อกเก็ต,true,,1
+p25_img1,p25,โซฟาหนัง Noir,true,,1
+p25_img2,p25,โซฟาหนัง Noir,false,,2
+p26_img1,p26,อาร์มแชร์ Chester,true,,1
+p27_img1,p27,โคมไฟ Arc,true,,1
+p28_img1,p28,โต๊ะกลาง Slate,true,,1
+p29_img1,p29,เก้าอี้ Nature,true,,1
+p30_img1,p30,ชั้นวาง Canyon,true,,1
+p31_img1,p31,โคมไฟ Nest,true,,1
+p32_img1,p32,กระจก Sol,true,,1

@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>จำลองห้อง 3 มิติ — Paopee</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  .s3-wrap{padding:var(--space-6) 0 var(--space-9)}
+  .s3-top{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;margin-bottom:var(--space-4)}
+  .s3-top h1{font-size:26px;margin:0}
+  .s3-top p{color:var(--c-ink-2);font-size:14px;margin-top:4px}
+
+  .s3-main{display:grid;grid-template-columns:270px 1fr 300px;gap:var(--space-4);align-items:start}
+
+  /* ---- stage ---- */
+  .s3-stage-card{padding:0;overflow:hidden;position:relative}
+  .s3-canvas-wrap{position:relative;aspect-ratio:16/11;background:var(--c-surface-2)}
+    .s3-canvas-wrap canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+  .s3-canvas-wrap canvas:focus-visible{outline:2px solid var(--c-primary);outline-offset:-2px}
+  /* ปุ่มหมุนในแผงขวา อยู่ติดกับตัวเลของศาเสมอ ไม่ต้องเลื่อนหาแถบเครื่องมือ */
+  .s3-rot{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
+  .s3-rot .btn{padding:8px 6px;font-size:12px}
+  .s3-toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;
+    padding:10px 12px;border-bottom:1px solid var(--c-border);background:var(--c-surface)}
+  .s3-toolbar .sp{flex:1}
+  .s3-hint{font-size:11px;color:var(--c-ink-3)}
+  .s3-hint kbd{font:inherit;font-size:10px;padding:1px 5px;border:1px solid var(--c-border);
+    border-bottom-width:2px;border-radius:5px;background:var(--c-surface-2)}
+  .s3-status{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 24px)}
+
+  /* ---- panels ---- */
+  .s3-side{display:flex;flex-direction:column;gap:var(--space-3)}
+  .s3-side h3{font-size:14px;margin:0 0 var(--space-3)}
+  .s3-fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .s3-fields label{display:block}
+  .s3-fields span{display:block;font-size:11px;color:var(--c-ink-3);margin-bottom:3px}
+  .s3-fields input{width:100%;padding:7px 8px;border:1px solid var(--c-border);
+    border-radius:var(--radius-sm);font:inherit;font-size:13px;background:var(--c-surface)}
+
+  .s3-pal{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto;padding-right:4px}
+  .s3-item{display:grid;grid-template-columns:12px 1fr auto;gap:9px;align-items:center;width:100%;
+    text-align:left;padding:8px 10px;border:1px solid var(--c-border);border-radius:var(--radius-sm);
+    background:var(--c-surface);cursor:pointer;font:inherit}
+  .s3-item:hover{border-color:var(--c-primary)}
+  .s3-item .sw{width:12px;height:34px;border-radius:3px}
+  .s3-item .nm{font-size:12px;line-height:1.35;color:var(--c-ink)}
+  .s3-item .dm{font-size:11px;color:var(--c-ink-3);margin-top:2px}
+  .s3-item .pr{font-size:11px;color:var(--c-ink-2);white-space:nowrap}
+
+  dl.s3-spec{margin:0;font-size:12.5px}
+  dl.s3-spec>div{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-bottom:4px}
+  dl.s3-spec dt{color:var(--c-ink-3)}
+  dl.s3-spec dd{margin:0;text-align:right;color:var(--c-ink)}
+
+  table.s3-bom{width:100%;border-collapse:collapse;font-size:12.5px}
+  table.s3-bom th{text-align:left;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--c-ink-3);font-weight:700;padding:0 0 5px;border-bottom:1px solid var(--c-border)}
+  table.s3-bom td{padding:6px 0;border-bottom:1px solid var(--c-border);vertical-align:top}
+  table.s3-bom .q,table.s3-bom .t{text-align:right;white-space:nowrap}
+  table.s3-bom tfoot td{border:0;padding-top:9px;font-weight:700}
+  table.s3-bom tfoot .t{font-size:18px;color:var(--c-primary)}
+
+  .s3-empty{font-size:12.5px;color:var(--c-ink-3);margin:0}
+  .s3-note{font-size:11px;color:var(--c-ink-3);margin:9px 0 0;line-height:1.55}
+  .s3-acts{display:flex;gap:6px;margin-top:11px}
+  .s3-acts .btn{flex:1;padding:10px 12px;font-size:13px}
+
+  @media (max-width:1100px){
+    .s3-main{grid-template-columns:1fr}
+    .s3-pal{max-height:none}
+  }
+</style>
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="container">
+    <div class="s3-wrap">
+      <div class="s3-top">
+        <div>
+          <h1>📐 จำลองห้อง 3 มิติ</h1>
+          <p>วางเฟอร์นิเจอร์ตามขนาดจริง เทียบสัดส่วนกับห้องของคุณก่อนตัดสินใจซื้อ</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a class="btn btn-outline btn-sm" href="roomsim3d.html?from=cart">🛒 จัดจากของในตะกร้า</a>
+          <a class="btn btn-outline btn-sm" href="roomsim.html">← แบบภาพ 2 มิติ</a>
+        </div>
+      </div>
+
+      <div class="s3-main">
+        <!-- ซ้าย: ห้อง + แคตตาล็อก -->
+        <div class="s3-side">
+          <div class="card" style="padding:var(--space-4)">
+            <h3>ขนาดห้อง <span style="font-weight:400;color:var(--c-ink-3);font-size:12px">เมตร</span></h3>
+            <div class="s3-fields">
+              <label><span>กว้าง</span><input type="number" id="rw" value="4" min="1.5" max="20" step="0.1"></label>
+              <label><span>ยาว</span><input type="number" id="rl" value="5" min="1.5" max="20" step="0.1"></label>
+              <label><span>สูง</span><input type="number" id="rh" value="2.6" min="2" max="5" step="0.1"></label>
+            </div>
+            <p class="s3-note">พื้นที่ <b id="area">20.00</b> ตร.ม. · ใช้ไปแล้ว <b id="used">0.0</b>%</p>
+          </div>
+
+          <div class="card" style="padding:var(--space-4)">
+            <h3>เฟอร์นิเจอร์ <span style="font-weight:400;color:var(--c-ink-3);font-size:12px">คลิกเพื่อวาง</span></h3>
+            <div class="s3-pal" id="palette"></div>
+          </div>
+        </div>
+
+        <!-- กลาง: ฉาก 3 มิติ -->
+        <div class="card s3-stage-card">
+          <div class="s3-toolbar">
+            <button class="btn btn-sm btn-primary" id="btn3d">มุม 3 มิติ</button>
+            <button class="btn btn-sm btn-outline" id="btn2d">ผังพื้น</button>
+            <span class="sp"></span>
+            <button class="btn btn-sm btn-outline" id="btnRotL" disabled>↺</button>
+            <button class="btn btn-sm btn-outline" id="btnRotR" disabled>↻</button>
+            <button class="btn btn-sm btn-outline" id="btnDel" disabled>ลบ</button>
+            <span class="sp"></span>
+            <span class="s3-hint"><kbd>R</kbd> หมุน <kbd>Del</kbd> ลบ <kbd>T</kbd> สลับมุมมอง</span>
+          </div>
+          <div class="s3-canvas-wrap">
+            <canvas id="cv" tabindex="0" aria-label="ผังห้อง 3 มิติ"></canvas>
+            <div class="s3-status" id="status"></div>
+          </div>
+        </div>
+
+        <!-- ขวา: รายละเอียด + สรุป -->
+        <div class="s3-side">
+          <div class="card" style="padding:var(--space-4)">
+            <h3>ชิ้นที่เลือก</h3>
+            <div id="inspector"><p class="s3-empty">คลิกเฟอร์นิเจอร์ในห้องเพื่อดูรายละเอียด</p></div>
+          </div>
+          <div class="card" style="padding:var(--space-4)">
+            <h3>รายการที่วาง <span style="font-weight:400;color:var(--c-ink-3);font-size:12px" id="bomCount">0 ชิ้น</span></h3>
+            <div id="bom"><p class="s3-empty">ยังไม่มีสินค้าในห้อง</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <!--
+    โหลด Three.js จากในโปรเจกต์เป็นหลัก ไม่พึ่ง CDN
+    เครือข่ายองค์กรมักบล็อก cdnjs ซึ่งทำให้ทั้งหน้าว่างเปล่าโดยไม่มีข้อความบอกสาเหตุ
+    บรรทัดที่สองเป็นตัวสำรอง เผื่อไฟล์ในโปรเจกต์หาย
+  -->
+  <script src="vendor/three.min.js"></script>
+  <script>
+    if (typeof THREE === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.128.0/three.min.js"><\/script>');
+    }
+  </script>
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+  <script src="product-dimensions.js"></script>
+  <script src="furniture-shapes.js"></script>
+  <script>
+  /**
+   * จำลองห้อง 3 มิติ ตามสัดส่วนจริง
+   * ------------------------------------------------------------------------
+   * ต่างจาก roomsim.html เดิมตรงที่ของเดิมเป็นการ์ดรูปสินค้าลากวางบนภาพพื้นหลัง
+   * ขนาดบนจอไม่เกี่ยวกับขนาดจริง ตอบไม่ได้ว่าโซฟาตัวนี้วางในห้องนี้ได้ไหม
+   *
+   * หน้านี้วาดทุกชิ้นตามขนาดจริงจาก product-dimensions.js บนมาตราส่วนเดียวกัน
+   * จึงตอบคำถามนั้นได้ และเตือนเมื่อวางทับกันหรือล้นห้อง
+   *
+   * ⚠️ ขนาดสินค้ายังเป็นค่าประมาณทั้งหมด ต้องให้ผู้ขายยืนยันก่อนใช้อ้างอิงจริง
+   */
+  (function () {
+    'use strict';
+
+    /**
+     * แสดงสาเหตุบนหน้าจอเมื่อเริ่มต้นไม่สำเร็จ
+     *
+     * รอบแรกที่ทำหน้านี้ Three.js โหลดไม่ผ่านเพราะ CDN ถูกบล็อก สคริปต์ตายทั้งไฟล์
+     * ผลคือหน้าว่างเปล่าโดยไม่มีอะไรบอกว่าเกิดอะไรขึ้น เสียเวลาไล่หาสาเหตุนาน
+     * หน้าจอว่างที่ไม่บอกอะไรเลยแย่กว่าข้อความ error ที่อ่านรู้เรื่อง
+     */
+    function showFatal(title, detail) {
+      var host = document.querySelector('.s3-canvas-wrap');
+      if (!host) return;
+      host.innerHTML =
+        '<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:24px">' +
+        '<div style="max-width:460px;text-align:center">' +
+        '<div style="font-size:32px;margin-bottom:10px">⚠️</div>' +
+        '<h3 style="margin:0 0 8px;font-size:16px">' + title + '</h3>' +
+        '<p style="margin:0;font-size:13px;color:var(--c-ink-2);line-height:1.6">' + detail + '</p>' +
+        '</div></div>';
+    }
+
+    if (typeof THREE === 'undefined') {
+      showFatal('โหลดไลบรารี 3 มิติไม่สำเร็จ',
+        'ไม่พบไฟล์ <code>vendor/three.min.js</code> และโหลดจาก CDN ไม่ได้<br>' +
+        'ตรวจว่าโฟลเดอร์ <code>vendor</code> อยู่ข้าง ๆ <code>roomsim3d.html</code> หรือไม่');
+      return;
+    }
+    if (!window.PaopeeData || !window.PaopeeData.products || !window.PaopeeData.products.length) {
+      showFatal('โหลดข้อมูลสินค้าไม่สำเร็จ',
+        'ไม่พบ <code>window.PaopeeData.products</code><br>' +
+        'ถ้าเปิดไฟล์ตรง ๆ แบบ file:// เบราว์เซอร์จะบล็อกการโหลด data.js<br>' +
+        'ให้รันผ่านเซิร์ฟเวอร์ เช่น <code>py -m http.server 8000</code>');
+      return;
+    }
+
+    var DIMS = window.Paopee.dimensions;
+    var SHAPES = window.Paopee.shapes;
+    // data.js ประกาศ window.PaopeeData ส่วน storage.js ประกาศ window.Paopee.storage
+    // สองตัวนี้คนละ namespace กัน ต้องอ่านให้ถูกตัว
+    var PRODUCTS = (window.PaopeeData && window.PaopeeData.products) || [];
+
+    var GRID = 0.05;         // ระยะ snap 5 ซม.
+    var WALL_SNAP = 0.20;    // เข้าใกล้ผนังเท่านี้แล้วดูดติด
+    var ROT_STEP = Math.PI / 12;
+
+    var room = { w: 4, l: 5, h: 2.6 };
+    var items = [];
+    var seq = 0;
+    var selectedId = null;
+    var topView = false;
+
+    var baht = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 0 });
+    var css = getComputedStyle(document.documentElement);
+    var tone = function (n, fb) { return (css.getPropertyValue(n) || '').trim() || fb; };
+
+    var C_INK = tone('--c-ink', '#1D1B18');
+    var C_PRIMARY = tone('--c-primary', '#1B2A4A');
+    var C_BORDER = tone('--c-border', '#EBE4DA');
+    var C_BG = tone('--c-surface-2', '#F6F1E9');
+    var C_DANGER = '#B4433A';
+    var C_OK = '#2E7D6B';
+
+    var wrap = document.querySelector('.s3-canvas-wrap');
+    var canvas = document.getElementById('cv');
+    var statusEl = document.getElementById('status');
+
+    // WebGL อาจถูกปิดไว้ที่ไดรเวอร์การ์ดจอหรือโดยนโยบายขององค์กร
+    // ต้องบอกผู้ใช้ให้รู้ ไม่ใช่ปล่อยหน้าว่าง
+    var renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+    } catch (err) {
+      showFatal('เบราว์เซอร์นี้เปิด WebGL ไม่ได้',
+        'หน้าจำลอง 3 มิติต้องใช้ WebGL<br>' +
+        'ลองเปิดด้วย Chrome หรือ Edge รุ่นใหม่ หรือตรวจการตั้งค่า hardware acceleration<br>' +
+        '<small>' + (err && err.message ? err.message : '') + '</small>');
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    var scene = new THREE.Scene();
+    scene.background = new THREE.Color(C_BG);
+
+    var persp = new THREE.PerspectiveCamera(42, 1, 0.05, 200);
+    var ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.05, 200);
+    var orbit = { target: new THREE.Vector3(), radius: 9, theta: -Math.PI / 4, phi: 1.0 };
+    var pan2d = { x: 0, z: 0, span: 7 };
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.66));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x9a938a, 0.4));
+    var sun = new THREE.DirectionalLight(0xffffff, 0.7);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
+    sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
+    scene.add(sun);
+
+    var roomGroup = new THREE.Group();
+    var itemGroup = new THREE.Group();
+    scene.add(roomGroup, itemGroup);
+
+    var floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    var raycaster = new THREE.Raycaster();
+    var ndc = new THREE.Vector2();
+
+    function cam() { return topView ? ortho : persp; }
+
+    /* ---------------- เรขาคณิต ---------------- */
+
+    function corners(cx, cz, hw, hd, rot) {
+      var c = Math.cos(rot), s = Math.sin(rot), out = [];
+      var sx = [-hw, hw, hw, -hw], sz = [-hd, -hd, hd, hd];
+      for (var i = 0; i < 4; i++) {
+        out.push({ x: cx + sx[i] * c + sz[i] * s, z: cz - sx[i] * s + sz[i] * c });
+      }
+      return out;
+    }
+    function itemCorners(it, cx, cz, rot) {
+      cx = cx === undefined ? it.x : cx;
+      cz = cz === undefined ? it.z : cz;
+      rot = rot === undefined ? it.rot : rot;
+      return corners(cx, cz, it.dims.footprint.w / 2, it.dims.footprint.d / 2, rot);
+    }
+    function bounds(pts) {
+      var b = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+      pts.forEach(function (p) {
+        b.minX = Math.min(b.minX, p.x); b.maxX = Math.max(b.maxX, p.x);
+        b.minZ = Math.min(b.minZ, p.z); b.maxZ = Math.max(b.maxZ, p.z);
+      });
+      return b;
+    }
+    /** separating-axis: ขอบชนกันพอดีถือว่าไม่ทับ วางโซฟาชิดตู้ได้ */
+    function overlaps(a, b) {
+      var polys = [a, b];
+      for (var q = 0; q < 2; q++) {
+        var poly = polys[q];
+        for (var i = 0; i < 4; i++) {
+          var p1 = poly[i], p2 = poly[(i + 1) % 4];
+          var ax = -(p2.z - p1.z), az = p2.x - p1.x;
+          var len = Math.hypot(ax, az);
+          if (len < 1e-9) continue;
+          ax /= len; az /= len;
+          var a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity, j, pr;
+          for (j = 0; j < 4; j++) {
+            pr = a[j].x * ax + a[j].z * az;
+            if (pr < a0) a0 = pr; if (pr > a1) a1 = pr;
+            pr = b[j].x * ax + b[j].z * az;
+            if (pr < b0) b0 = pr; if (pr > b1) b1 = pr;
+          }
+          if (a1 <= b0 + 1e-6 || b1 <= a0 + 1e-6) return false;
+        }
+      }
+      return true;
+    }
+    /** ดันกลับเข้าห้อง แล้วดูดติดผนังถ้าเข้าใกล้ */
+    function fitToRoom(it, cx, cz, rot) {
+      var b = bounds(itemCorners(it, cx, cz, rot));
+      var dx = 0, dz = 0;
+      if (b.minX < WALL_SNAP) dx = -b.minX;
+      else if (b.maxX > room.w - WALL_SNAP) dx = room.w - b.maxX;
+      if (b.minZ < WALL_SNAP) dz = -b.minZ;
+      else if (b.maxZ > room.l - WALL_SNAP) dz = room.l - b.maxZ;
+      return { x: cx + dx, z: cz + dz };
+    }
+    function outOfRoom(it) {
+      var b = bounds(itemCorners(it));
+      return b.minX < -1e-4 || b.minZ < -1e-4 || b.maxX > room.w + 1e-4 || b.maxZ > room.l + 1e-4;
+    }
+
+    function validate() {
+      var i, j;
+      items.forEach(function (it) { it.hit = false; it.outside = outOfRoom(it); });
+      for (i = 0; i < items.length; i++) {
+        // พรมกับโคมเพดานไม่นับว่าทับใคร เพราะอยู่คนละระดับ
+        if (items[i].dims.shape === 'rug' || items[i].dims.place === 'ceiling') continue;
+        var ci = itemCorners(items[i]);
+        for (j = i + 1; j < items.length; j++) {
+          if (items[j].dims.shape === 'rug' || items[j].dims.place === 'ceiling') continue;
+          if (overlaps(ci, itemCorners(items[j]))) { items[i].hit = true; items[j].hit = true; }
+        }
+      }
+    }
+
+    /* ---------------- ฉาก ---------------- */
+
+    function clearGroup(g) {
+      while (g.children.length) {
+        var c = g.children.pop();
+        c.traverse(function (o) {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { m.dispose(); });
+        });
+      }
+    }
+    function lineGeom(pts) {
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      return g;
+    }
+    function mixHex(hex, target, amt) {
+      var a = parseInt(hex.replace('#', ''), 16), b = parseInt(target.replace('#', ''), 16);
+      var out = [16, 8, 0].map(function (sh) {
+        var ca = (a >> sh) & 255, cb = (b >> sh) & 255;
+        return Math.round(ca + (cb - ca) * amt);
+      });
+      return (out[0] << 16) | (out[1] << 8) | out[2];
+    }
+    function toneColor(t, base, bad) {
+      if (bad) return parseInt(C_DANGER.replace('#', ''), 16);
+      if (t === 'dark') return mixHex(base, '#2E2C28', 0.62);
+      if (t === 'light') return mixHex(base, '#FFFFFF', 0.3);
+      if (t === 'glass') return 0xc7d3d6;
+      return parseInt(base.replace('#', ''), 16);
+    }
+
+    function buildRoom() {
+      clearGroup(roomGroup);
+      var floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(room.w, room.l),
+        new THREE.MeshStandardMaterial({ color: 0xf7f2ea, roughness: 0.95 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(room.w / 2, 0, room.l / 2);
+      floor.receiveShadow = true;
+      roomGroup.add(floor);
+
+      var pts = [], x, z;
+      for (x = 0; x <= room.w + 1e-6; x += 0.5) pts.push(x, 0.002, 0, x, 0.002, room.l);
+      for (z = 0; z <= room.l + 1e-6; z += 0.5) pts.push(0, 0.002, z, room.w, 0.002, z);
+      roomGroup.add(new THREE.LineSegments(lineGeom(pts),
+        new THREE.LineBasicMaterial({ color: parseInt(C_BORDER.replace('#', ''), 16) })));
+
+      roomGroup.add(new THREE.LineSegments(lineGeom([
+        0, .004, 0, room.w, .004, 0, room.w, .004, 0, room.w, .004, room.l,
+        room.w, .004, room.l, 0, .004, room.l, 0, .004, room.l, 0, .004, 0,
+      ]), new THREE.LineBasicMaterial({ color: parseInt(C_PRIMARY.replace('#', ''), 16) })));
+
+      var wallMat = new THREE.MeshStandardMaterial({
+        color: 0xece4d8, roughness: 0.96, transparent: true, opacity: 0.35,
+        side: THREE.DoubleSide, depthWrite: false,
+      });
+      [[room.w, room.w / 2, 0, 0], [room.w, room.w / 2, room.l, 0],
+       [room.l, 0, room.l / 2, Math.PI / 2], [room.l, room.w, room.l / 2, Math.PI / 2]]
+        .forEach(function (c) {
+          var m = new THREE.Mesh(new THREE.PlaneGeometry(c[0], room.h), wallMat);
+          m.position.set(c[1], room.h / 2, c[2]);
+          m.rotation.y = c[3];
+          roomGroup.add(m);
+        });
+
+      sun.position.set(room.w * 0.6, room.h * 3.2, -room.l * 0.8);
+      sun.target.position.set(room.w / 2, 0, room.l / 2);
+      sun.target.updateMatrixWorld();
+      orbit.target.set(room.w / 2, 0.5, room.l / 2);
+      pan2d.x = room.w / 2; pan2d.z = room.l / 2;
+      pan2d.span = Math.max(room.w, room.l) * 1.25 + 1;
+    }
+
+    function buildItems() {
+      clearGroup(itemGroup);
+      items.forEach(function (it) {
+        var g = new THREE.Group();
+        var bad = it.hit || it.outside;
+        var base = it.dims.color;
+
+        SHAPES.partsFor(it.dims).forEach(function (p) {
+          var mat = new THREE.MeshStandardMaterial({
+            color: toneColor(p.tone, base, bad),
+            roughness: p.tone === 'glass' ? 0.2 : 0.75,
+            metalness: p.tone === 'dark' ? 0.2 : 0.03,
+            transparent: p.tone === 'glass',
+            opacity: p.tone === 'glass' ? 0.6 : 1,
+          });
+          var mesh;
+          if (p.kind === 'cyl') {
+            mesh = new THREE.Mesh(new THREE.CylinderGeometry(p.radius, p.radius, p.height, 20), mat);
+            if (p.axis === 'z') mesh.rotation.x = Math.PI / 2;
+          } else {
+            mesh = new THREE.Mesh(new THREE.BoxGeometry(p.size[0], p.size[1], p.size[2]), mat);
+            mesh.rotation.y = p.rotY || 0;
+          }
+          mesh.position.set(p.pos[0], p.pos[1], p.pos[2]);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.userData.itemId = it.id;
+          g.add(mesh);
+        });
+
+        // กรอบ footprint บนพื้น บอกพื้นที่ที่กินจริง
+        var fw = it.dims.footprint.w, fd = it.dims.footprint.d;
+        g.add(new THREE.LineSegments(lineGeom([
+          -fw / 2, .006, -fd / 2, fw / 2, .006, -fd / 2,
+          fw / 2, .006, -fd / 2, fw / 2, .006, fd / 2,
+          fw / 2, .006, fd / 2, -fw / 2, .006, fd / 2,
+          -fw / 2, .006, fd / 2, -fw / 2, .006, -fd / 2,
+        ]), new THREE.LineBasicMaterial({
+          color: bad ? parseInt(C_DANGER.replace('#', ''), 16)
+            : it.id === selectedId ? parseInt(C_OK.replace('#', ''), 16) : 0xaaa79f,
+        })));
+
+        // แถบพื้นที่ที่ต้องเว้นด้านหน้า เช่น ดึงลิ้นชัก ถอยเก้าอี้
+        if (it.dims.clearance.front > 0) {
+          var cl = it.dims.clearance.front;
+          var zone = new THREE.Mesh(
+            new THREE.PlaneGeometry(fw, cl),
+            new THREE.MeshBasicMaterial({
+              color: parseInt(C_OK.replace('#', ''), 16),
+              transparent: true, opacity: it.id === selectedId ? 0.18 : 0.07,
+              side: THREE.DoubleSide, depthWrite: false,
+            })
+          );
+          zone.rotation.x = -Math.PI / 2;
+          zone.position.set(0, 0.005, fd / 2 + cl / 2);
+          g.add(zone);
+        }
+
+        // ของแขวนผนัง/เพดาน ยกขึ้นไปตามความสูงห้อง
+        var lift = 0;
+        if (it.dims.place === 'wall') lift = room.h * 0.45;
+        if (it.dims.place === 'ceiling') lift = room.h - it.dims.size.h;
+        g.position.set(it.x, lift, it.z);
+        g.rotation.y = it.rot;
+        itemGroup.add(g);
+      });
+    }
+
+    /* ---------------- จัดการรายการ ---------------- */
+
+    function getSelected() {
+      for (var i = 0; i < items.length; i++) if (items[i].id === selectedId) return items[i];
+      return null;
+    }
+    function freeSpot(dims) {
+      var hw = dims.footprint.w / 2, hd = dims.footprint.d / 2, step = 0.25;
+      for (var z = hd; z < room.l - hd + 1e-6; z += step) {
+        for (var x = hw; x < room.w - hw + 1e-6; x += step) {
+          var c = corners(x, z, hw, hd, 0), ok = true;
+          for (var i = 0; i < items.length; i++) {
+            if (items[i].dims.shape === 'rug' || items[i].dims.place !== 'floor') continue;
+            if (overlaps(c, itemCorners(items[i]))) { ok = false; break; }
+          }
+          if (ok) return { x: x, z: z };
+        }
+      }
+      return { x: Math.min(room.w / 2, room.w - hw), z: Math.min(room.l / 2, room.l - hd) };
+    }
+    function addItem(product) {
+      var dims = DIMS.dimsFor(product.id);
+      var p = freeSpot(dims);
+      var it = { id: ++seq, product: product, dims: dims, x: p.x, z: p.z, rot: 0 };
+      items.push(it);
+      selectedId = it.id;
+      refresh();
+    }
+    function removeItem() {
+      if (selectedId === null) return;
+      items = items.filter(function (it) { return it.id !== selectedId; });
+      selectedId = null;
+      refresh();
+    }
+    function rotateBy(radians) {
+      var it = getSelected();
+      if (!it) return;
+      var rot = it.rot + radians;
+      var f = fitToRoom(it, it.x, it.z, rot);
+      it.rot = rot; it.x = f.x; it.z = f.z;
+      refresh();
+    }
+    function rotateItem(dir) { rotateBy(dir * ROT_STEP); }
+
+    /* ---------------- UI ---------------- */
+
+    function cm(m) { return Math.round(m * 100); }
+
+    function drawPalette() {
+      var host = document.getElementById('palette');
+      host.innerHTML = '';
+      PRODUCTS.forEach(function (prod) {
+        var d = DIMS.dimsFor(prod.id);
+        var btn = document.createElement('button');
+        btn.className = 's3-item';
+        btn.innerHTML =
+          '<span class="sw" style="background:' + d.color + '"></span>' +
+          '<span><span class="nm">' + prod.name + '</span>' +
+          '<span class="dm">' + cm(d.size.w) + ' × ' + cm(d.size.d) + ' × ' + cm(d.size.h) + ' ซม.</span></span>' +
+          '<span class="pr">' + baht.format(prod.basePrice) + '</span>';
+        btn.addEventListener('click', function () { addItem(prod); });
+        host.appendChild(btn);
+      });
+    }
+
+    function drawInspector() {
+      var host = document.getElementById('inspector');
+      var it = getSelected();
+      ['btnRotL', 'btnRotR', 'btnDel'].forEach(function (id) {
+        document.getElementById(id).disabled = !it;
+      });
+      if (!it) {
+        host.innerHTML = '<p class="s3-empty">คลิกเฟอร์นิเจอร์ในห้องเพื่อดูรายละเอียด</p>';
+        return;
+      }
+      var d = it.dims, b = bounds(itemCorners(it));
+      var rows = [
+        ['สินค้า', it.product.name],
+        ['ขนาด (ซม.)', cm(d.size.w) + ' × ' + cm(d.size.d) + ' × ' + cm(d.size.h)],
+        ['พื้นที่ที่ใช้ (ซม.)', Math.round((b.maxX - b.minX) * 100) + ' × ' + Math.round((b.maxZ - b.minZ) * 100)],
+        ['หมุน', Math.round(it.rot * 180 / Math.PI) + '°'],
+        ['ราคา', baht.format(it.product.basePrice) + ' ฿'],
+      ];
+      if (d.clearance.front > 0) rows.push(['เว้นด้านหน้า (ซม.)', cm(d.clearance.front)]);
+      var html = '<dl class="s3-spec">';
+      rows.forEach(function (r) { html += '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; });
+      html += '</dl>';
+      var chips = [];
+      if (it.outside) chips.push('<span class="badge badge-danger">ล้ำออกนอกห้อง</span>');
+      if (it.hit) chips.push('<span class="badge badge-danger">ทับชิ้นอื่น</span>');
+      chips.push('<span class="badge badge-soft">ขนาดยังเป็นค่าประมาณ</span>');
+      html += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' + chips.join('') + '</div>';
+      // ปุ่มหมุนซ้ำไว้ตรงนี้ด้วย เพราะแถบเครื่องมือด้านบนมักเลื่อนพ้นจอ
+      // และ 90 องศาคือมุมที่ใช้จริงเกือบทุกครั้งเวลาจัดห้อง
+      html += '<div class="s3-rot">' +
+        '<button class="btn btn-outline" data-rot="-1">↺ 15°</button>' +
+        '<button class="btn btn-outline" data-rot="1">↻ 15°</button>' +
+        '<button class="btn btn-outline" data-rot="90">หมุน 90°</button>' +
+        '</div>';
+      html += '<div class="s3-acts"><a class="btn btn-outline btn-sm" href="product.html?id=' +
+        encodeURIComponent(it.product.id) + '">ดูรายละเอียดสินค้า</a></div>';
+      host.innerHTML = html;
+
+      Array.prototype.forEach.call(host.querySelectorAll('[data-rot]'), function (b) {
+        b.addEventListener('click', function () {
+          var v = b.getAttribute('data-rot');
+          if (v === '90') rotateBy(Math.PI / 2);
+          else rotateItem(parseInt(v, 10));
+        });
+      });
+    }
+
+    function drawBom() {
+      var host = document.getElementById('bom');
+      document.getElementById('bomCount').textContent = items.length + ' ชิ้น';
+      if (!items.length) {
+        host.innerHTML = '<p class="s3-empty">ยังไม่มีสินค้าในห้อง</p>';
+        return;
+      }
+      var lines = {};
+      items.forEach(function (it) {
+        var k = it.product.id;
+        if (!lines[k]) lines[k] = { product: it.product, qty: 0 };
+        lines[k].qty++;
+      });
+      var total = 0;
+      var html = '<table class="s3-bom"><thead><tr><th>สินค้า</th><th class="q">จำนวน</th><th class="t">รวม</th></tr></thead><tbody>';
+      Object.keys(lines).forEach(function (k) {
+        var L = lines[k], sum = L.product.basePrice * L.qty;
+        total += sum;
+        html += '<tr><td>' + L.product.name + '</td><td class="q">' + L.qty +
+          '</td><td class="t">' + baht.format(sum) + '</td></tr>';
+      });
+      html += '</tbody><tfoot><tr><td>รวมทั้งสิ้น</td><td class="q"></td><td class="t">' +
+        baht.format(total) + ' ฿</td></tr></tfoot></table>';
+      html += '<div class="s3-acts"><button class="btn btn-primary btn-sm" id="btnCart">เพิ่มทั้งชุดลงตะกร้า</button></div>';
+      html += '<p class="s3-note">ขนาดสินค้าเป็นค่าประมาณ ยังไม่ได้ยืนยันกับผู้ขาย โปรดตรวจสอบก่อนสั่งซื้อ</p>';
+      host.innerHTML = html;
+
+      var cartBtn = document.getElementById('btnCart');
+      if (cartBtn) cartBtn.addEventListener('click', function () {
+        // storage.js ตั้งเป็น .storage ส่วนหน้าอื่นของ Paopee เรียกผ่าน .state
+        // รับทั้งสองชื่อไว้ ไม่ให้พังถ้าโครงเปลี่ยน
+        var P = window.Paopee || {};
+        var store = P.storage || P.state;
+        if (!store || !store.addToCart) {
+          cartBtn.textContent = 'เชื่อมตะกร้าไม่ได้';
+          return;
+        }
+        // addToCart(productId, variantId, qty) — รับเป็น argument เรียงลำดับ
+        // ไม่ใช่ object ตรงนี้พลาดง่ายเพราะโค้ดส่วนอื่นของ Paopee ใช้ object
+        Object.keys(lines).forEach(function (k) {
+          var variants = lines[k].product.variants;
+          var variantId = variants && variants.length ? variants[0].id : null;
+          store.addToCart(k, variantId, lines[k].qty);
+        });
+        if (window.Paopee.ui && window.Paopee.ui.refreshCartBadge) window.Paopee.ui.refreshCartBadge();
+        cartBtn.textContent = 'เพิ่มลงตะกร้าแล้ว';
+        setTimeout(function () { cartBtn.textContent = 'เพิ่มทั้งชุดลงตะกร้า'; }, 1800);
+      });
+    }
+
+    function drawStatus() {
+      var nOut = 0, nHit = 0;
+      items.forEach(function (it) { if (it.outside) nOut++; if (it.hit) nHit++; });
+      var chips = [];
+      if (nOut) chips.push('<span class="badge badge-danger">' + nOut + ' ชิ้นล้ำนอกห้อง</span>');
+      if (nHit) chips.push('<span class="badge badge-danger">' + nHit + ' ชิ้นวางทับกัน</span>');
+      if (!chips.length && items.length) chips.push('<span class="badge badge-success">จัดวางได้</span>');
+      chips.push('<span class="badge badge-soft">ขนาดเป็นค่าประมาณ</span>');
+      statusEl.innerHTML = chips.join(' ');
+    }
+
+    function drawStats() {
+      var area = room.w * room.l, used = 0;
+      items.forEach(function (it) {
+        if (it.dims.place !== 'floor') return;
+        used += it.dims.footprint.w * it.dims.footprint.d;
+      });
+      document.getElementById('area').textContent = area.toFixed(2);
+      document.getElementById('used').textContent = (area ? used / area * 100 : 0).toFixed(1);
+    }
+
+    function refresh() {
+      validate(); buildItems(); drawInspector(); drawBom(); drawStatus(); drawStats();
+    }
+
+    /* ---------------- กล้องและ input ---------------- */
+
+    function resize() {
+      var w = wrap.clientWidth, h = wrap.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
+      persp.aspect = w / h;
+      persp.updateProjectionMatrix();
+      var half = pan2d.span / 2, ar = w / h;
+      ortho.left = -half * ar; ortho.right = half * ar;
+      ortho.top = half; ortho.bottom = -half;
+      ortho.updateProjectionMatrix();
+    }
+    function updateCamera() {
+      if (topView) {
+        ortho.position.set(pan2d.x, 24, pan2d.z + 0.001);
+        ortho.up.set(0, 0, -1);
+        ortho.lookAt(pan2d.x, 0, pan2d.z);
+      } else {
+        var p = orbit.phi, r = orbit.radius, t = orbit.theta;
+        persp.position.set(
+          orbit.target.x + r * Math.sin(p) * Math.sin(t),
+          orbit.target.y + r * Math.cos(p),
+          orbit.target.z + r * Math.sin(p) * Math.cos(t)
+        );
+        persp.up.set(0, 1, 0);
+        persp.lookAt(orbit.target);
+      }
+    }
+    function frame() {
+      updateCamera();
+      renderer.render(scene, cam());
+      requestAnimationFrame(frame);
+    }
+
+    var drag = null, camDrag = null;
+    function toNdc(e) {
+      var r = canvas.getBoundingClientRect();
+      ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+    }
+    function floorHit(e) {
+      toNdc(e);
+      raycaster.setFromCamera(ndc, cam());
+      var p = new THREE.Vector3();
+      return raycaster.ray.intersectPlane(floorPlane, p) ? p : null;
+    }
+    function pick(e) {
+      toNdc(e);
+      raycaster.setFromCamera(ndc, cam());
+      var hits = raycaster.intersectObjects(itemGroup.children, true);
+      for (var i = 0; i < hits.length; i++) {
+        var o = hits[i].object;
+        while (o && o.userData.itemId === undefined) o = o.parent;
+        if (o) return o.userData.itemId;
+      }
+      return null;
+    }
+
+    canvas.addEventListener('pointerdown', function (e) {
+      // ย้ายโฟกัสออกจากช่องกรอกขนาดห้อง ไม่งั้นคีย์ลัด R / Del ถูกมองว่ากำลังพิมพ์อยู่
+      // เป็นบั๊กที่เจอจริง: กรอกขนาดห้องเสร็จแล้วกด R ไม่ทำงาน
+      if (document.activeElement !== canvas) canvas.focus({ preventScroll: true });
+      canvas.setPointerCapture(e.pointerId);
+      var id = pick(e);
+      if (id !== null && e.button === 0) {
+        selectedId = id;
+        var it = getSelected(), p = floorHit(e);
+        drag = p ? { id: id, ox: it.x - p.x, oz: it.z - p.z } : null;
+        refresh();
+        return;
+      }
+      if (e.button === 0) { selectedId = null; refresh(); }
+      camDrag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || topView };
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (drag) {
+        var p = floorHit(e);
+        if (!p) return;
+        var it = getSelected();
+        if (!it) return;
+        var nx = Math.round((p.x + drag.ox) / GRID) * GRID;
+        var nz = Math.round((p.z + drag.oz) / GRID) * GRID;
+        var f = fitToRoom(it, nx, nz, it.rot);
+        it.x = f.x; it.z = f.z;
+        refresh();
+        return;
+      }
+      if (camDrag) {
+        var dx = e.clientX - camDrag.x, dy = e.clientY - camDrag.y;
+        camDrag.x = e.clientX; camDrag.y = e.clientY;
+        if (topView) {
+          var k = pan2d.span / Math.max(wrap.clientHeight, 1);
+          pan2d.x -= dx * k; pan2d.z -= dy * k;
+        } else if (camDrag.pan) {
+          var s = orbit.radius * 0.0016;
+          var ct = Math.cos(orbit.theta), st = Math.sin(orbit.theta);
+          orbit.target.x -= (dx * ct - dy * st) * s;
+          orbit.target.z += (dx * st + dy * ct) * s;
+        } else {
+          orbit.theta -= dx * 0.0055;
+          orbit.phi = Math.max(0.12, Math.min(1.52, orbit.phi - dy * 0.0045));
+        }
+      }
+    });
+    function endPointer(e) {
+      if (canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      drag = null; camDrag = null;
+    }
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+    canvas.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var k = Math.exp(e.deltaY * 0.0012);
+      if (topView) { pan2d.span = Math.max(2, Math.min(44, pan2d.span * k)); resize(); }
+      else orbit.radius = Math.max(1.4, Math.min(38, orbit.radius * k));
+    }, { passive: false });
+
+    window.addEventListener('keydown', function (e) {
+      var t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      var k = e.key.toLowerCase();
+      if (k === 'r') { rotateItem(e.shiftKey ? -1 : 1); e.preventDefault(); }
+      else if (e.key === 'Delete' || e.key === 'Backspace') { removeItem(); e.preventDefault(); }
+      else if (k === 't') setView(!topView);
+      else if (e.key === 'Escape') { selectedId = null; refresh(); }
+    });
+
+    function setView(top) {
+      topView = top;
+      document.getElementById('btn3d').className = 'btn btn-sm ' + (top ? 'btn-outline' : 'btn-primary');
+      document.getElementById('btn2d').className = 'btn btn-sm ' + (top ? 'btn-primary' : 'btn-outline');
+      resize();
+    }
+    document.getElementById('btn3d').addEventListener('click', function () { setView(false); });
+    document.getElementById('btn2d').addEventListener('click', function () { setView(true); });
+    document.getElementById('btnRotL').addEventListener('click', function () { rotateItem(-1); });
+    document.getElementById('btnRotR').addEventListener('click', function () { rotateItem(1); });
+    document.getElementById('btnDel').addEventListener('click', removeItem);
+
+    ['rw', 'rl', 'rh'].forEach(function (id) {
+      document.getElementById(id).addEventListener('change', function () {
+        var v = parseFloat(this.value);
+        if (isNaN(v) || v <= 0) return;
+        if (id === 'rw') room.w = v;
+        if (id === 'rl') room.l = v;
+        if (id === 'rh') room.h = v;
+        buildRoom();
+        items.forEach(function (it) {
+          var f = fitToRoom(it, it.x, it.z, it.rot);
+          it.x = f.x; it.z = f.z;
+        });
+        refresh(); resize();
+      });
+    });
+
+    window.addEventListener('resize', resize);
+
+    /**
+     * จุดเข้าหน้านี้มี 3 ทาง เลยต้องรับพารามิเตอร์ให้ครบ
+     *   roomsim3d.html                 → วางตัวอย่างให้ดู
+     *   roomsim3d.html?add=p01,p02     → จากหน้าสินค้า วางตัวที่กดมาเลย
+     *   roomsim3d.html?from=cart       → เอาของในตะกร้ามาจัดห้องทั้งชุด
+     */
+    function seedFromUrl() {
+      var qs = new URLSearchParams(location.search);
+      var byId = {};
+      PRODUCTS.forEach(function (p) { byId[p.id] = p; });
+
+      if (qs.get('from') === 'cart') {
+        var P = window.Paopee || {};
+        var store = P.storage || P.state;
+        var cart = store && store.getCart ? store.getCart() : [];
+        var placed = 0;
+        cart.forEach(function (line) {
+          var prod = byId[line.productId];
+          if (!prod) return;
+          // จำกัดจำนวนต่อรายการ ไม่ให้เก้าอี้ 20 ตัวถล่มห้องจนจัดไม่ได้
+          var qty = Math.min(line.qty || 1, 6);
+          for (var i = 0; i < qty; i++) { addItem(prod); placed++; }
+        });
+        if (placed) return true;
+      }
+
+      var add = qs.get('add');
+      if (add) {
+        var found = false;
+        add.split(',').forEach(function (id) {
+          var prod = byId[id.trim()];
+          if (prod) { addItem(prod); found = true; }
+        });
+        if (found) return true;
+      }
+      return false;
+    }
+
+    drawPalette();
+    buildRoom();
+    if (PRODUCTS.length && !seedFromUrl()) {
+      // ไม่ได้มาจากหน้าไหน วางโซฟากับโต๊ะกลางให้ดูก่อนว่าหน้านี้ทำอะไรได้
+      var seed = PRODUCTS.filter(function (p) { return p.id === 'p01' || p.id === 'p02'; });
+      (seed.length ? seed : PRODUCTS.slice(0, 2)).forEach(addItem);
+    }
+    resize();
+    frame();
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>บัญชีของฉัน — Paopee</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    .pf-wrap{max-width:920px;margin:0 auto;padding:var(--space-6) 0 var(--space-9)}
+
+    /* hero */
+    .pf-hero{display:flex;align-items:center;gap:var(--space-5);padding:var(--space-6);position:relative;overflow:hidden}
+    .pf-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(27,42,74,.06),transparent 55%);pointer-events:none}
+    .pf-hero .ava{width:76px;height:76px;flex:0 0 76px;border-radius:var(--radius-pill);overflow:hidden;background:var(--c-surface-2);box-shadow:var(--shadow-sm)}
+    .pf-hero .ava img{width:100%;height:100%;object-fit:cover}
+    .pf-hero .who{flex:1;min-width:0}
+    .pf-hero .who h1{font-size:24px;margin:0 0 4px}
+    .pf-hero .who .sub{color:var(--c-ink-2);font-size:14px;line-height:1.7}
+    .pf-hero .who .sub .dot{margin:0 8px;color:var(--c-border-strong)}
+    .pf-logout{align-self:flex-start;position:relative;z-index:1}
+
+    /* stat tiles */
+    .pf-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-4);margin:var(--space-5) 0 var(--space-7)}
+    .pf-tile{display:block;text-align:center;padding:var(--space-5) var(--space-3);border-radius:var(--radius-md);background:var(--c-surface);border:1px solid var(--c-border);box-shadow:var(--shadow-sm);transition:transform .12s,box-shadow .12s;color:var(--c-ink)}
+    .pf-tile:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+    .pf-tile .n{font-family:var(--font-serif);font-size:30px;font-weight:700;color:var(--c-primary);line-height:1}
+    .pf-tile .l{font-size:13px;color:var(--c-ink-2);margin-top:6px}
+    .pf-tile .ic{font-size:20px;margin-bottom:6px;display:block}
+
+    /* sections */
+    .pf-sec{margin-bottom:var(--space-7)}
+    .pf-sec-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-4)}
+    .pf-sec-head h2{font-size:20px;display:flex;align-items:center;gap:10px;margin:0}
+    .pf-sec-head .more{font-size:14px}
+
+    /* order status quick row */
+    .pf-orders{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-4)}
+    .pf-ord{display:flex;flex-direction:column;align-items:center;gap:4px;padding:var(--space-5) var(--space-3);border-radius:var(--radius-md);background:var(--c-surface);border:1px solid var(--c-border);color:var(--c-ink);transition:box-shadow .12s}
+    .pf-ord:hover{box-shadow:var(--shadow-md)}
+    .pf-ord .ic{font-size:22px}
+    .pf-ord .n{font-weight:700;font-size:18px;color:var(--c-primary)}
+    .pf-ord .l{font-size:13px;color:var(--c-ink-2)}
+
+    /* address cards */
+    .addr-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4)}
+    .addr{padding:var(--space-5);position:relative}
+    .addr.def{border-color:var(--c-primary);box-shadow:0 0 0 1px var(--c-primary) inset}
+    .addr .nm{font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .addr .ph{color:var(--c-ink-2);font-size:14px;margin:2px 0 8px}
+    .addr .ln{color:var(--c-ink-2);font-size:14px;line-height:1.6}
+    .addr .acts{display:flex;gap:var(--space-3);margin-top:var(--space-4);flex-wrap:wrap}
+    .addr .acts button{background:none;border:0;color:var(--c-ink-3);font:inherit;font-size:13px;cursor:pointer;padding:0}
+    .addr .acts button:hover{color:var(--c-primary);text-decoration:underline}
+    .addr .acts button.danger:hover{color:var(--c-danger)}
+    .addr-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1.5px dashed var(--c-border-strong);background:transparent;box-shadow:none;color:var(--c-ink-2);cursor:pointer;min-height:150px;font:inherit;border-radius:var(--radius-md)}
+    .addr-add:hover{border-color:var(--c-primary);color:var(--c-primary)}
+    .addr-add .plus{font-size:28px;line-height:1}
+
+    /* address form */
+    .addr-form{padding:var(--space-5)}
+    .addr-form .grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4)}
+    .addr-form label{display:block;font-size:13px;color:var(--c-ink-2);margin-bottom:5px}
+    .addr-form input:not([type=checkbox]){width:100%;border:1px solid var(--c-border-strong);border-radius:var(--radius-sm);padding:10px 12px;font:inherit;background:var(--c-bg)}
+    .addr-form input:not([type=checkbox]):focus{outline:none;border-color:var(--c-primary);background:var(--c-surface)}
+    .addr-form .full{grid-column:1 / -1}
+    .addr-form .chk{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--c-ink-2);margin-top:4px;cursor:pointer}
+    .addr-form .chk input{width:16px;height:16px;flex:0 0 auto;margin:0;cursor:pointer}
+    .addr-form .frm-acts{display:flex;gap:var(--space-3);margin-top:var(--space-5)}
+
+    /* voucher mini tickets */
+    .vc-mini-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:var(--space-4)}
+    .vc-mini{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4) var(--space-5);border-radius:var(--radius-md);background:var(--c-surface);border:1px solid var(--c-border);box-shadow:var(--shadow-sm)}
+    .vc-mini .amt{font-family:var(--font-serif);font-size:22px;font-weight:700;line-height:1;flex:0 0 auto;min-width:64px;text-align:center;color:#fff;padding:12px 8px;border-radius:var(--radius-sm)}
+    .vc-mini .info{min-width:0}
+    .vc-mini .code{font-family:ui-monospace,monospace;font-weight:700;font-size:14px}
+    .vc-mini .meta{color:var(--c-ink-3);font-size:12px;margin-top:2px}
+    .vc-mini.used{opacity:.55}
+
+    /* seller follow cards */
+    .fl-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:var(--space-4)}
+    .fl{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4) var(--space-5)}
+    .fl .logo{width:52px;height:52px;flex:0 0 52px;border-radius:var(--radius-pill);overflow:hidden;background:var(--c-surface-2)}
+    .fl .logo img{width:100%;height:100%;object-fit:cover}
+    .fl .info{flex:1;min-width:0}
+    .fl .info .nm{font-weight:600}
+    .fl .info .nm a{color:var(--c-ink)}
+    .fl .info .mt{color:var(--c-ink-3);font-size:13px;margin-top:2px}
+
+    /* my reviews */
+    .myrv{padding:var(--space-4) var(--space-5);display:grid;grid-template-columns:52px 1fr auto;gap:var(--space-4);align-items:center}
+    .myrv .thumb{width:52px;height:52px;border-radius:var(--radius-sm);overflow:hidden;background:var(--c-surface-2)}
+    .myrv .thumb img{width:100%;height:100%;object-fit:cover}
+    .myrv .nm a{color:var(--c-ink);font-weight:600;font-size:14px}
+    .myrv .cm{color:var(--c-ink-2);font-size:13px;margin-top:3px;line-height:1.5}
+    .myrv .rt{color:var(--c-star);white-space:nowrap;font-size:14px}
+    .myrv .rt .d{color:var(--c-ink-3);font-size:12px;display:block;text-align:right;margin-top:2px}
+
+    .pf-empty{padding:var(--space-6);text-align:center;color:var(--c-ink-3);border:1.5px dashed var(--c-border-strong);border-radius:var(--radius-md);font-size:14px}
+
+    @media (max-width:720px){
+      .pf-stats{grid-template-columns:repeat(2,1fr)}
+      .addr-grid,.vc-mini-grid,.fl-grid{grid-template-columns:1fr}
+      .addr-form .grid{grid-template-columns:1fr}
+      .pf-hero{flex-wrap:wrap}
+    }
+  </style>
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="container">
+    <div class="pf-wrap">
+      <div id="profile"></div>
+    </div>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      var P = window.Paopee, S = P.state, D = window.PaopeeData;
+      var esc = P.escapeHtml, fmt = P.fmtBaht;
+      var root = document.getElementById('profile');
+
+      /* ---- login gate ---- */
+      if (!S.isLoggedIn()) { location.replace('login.html?next=profile.html'); return; }
+      var user = S.getUser();
+
+      /* ---------- helpers ---------- */
+      function myOrders() { return S.getOrders().filter(function (o) { return o.userId === user.id; }); }
+      function myAddresses() { return S.getAddresses().filter(function (a) { return a.userId === user.id; }); }
+      function writeAddresses(all) { S.setAddresses(all); }
+      function myReviews() { return S.getReviews().filter(function (r) { return r.userId === user.id; }); }
+
+      function fmtDate(iso) {
+        if (!iso) return '-';
+        var prt = String(iso).slice(0, 10).split('-');
+        return prt.length === 3 ? prt[2] + '/' + prt[1] + '/' + prt[0] : iso;
+      }
+      function discountText(v) {
+        return v.discountKind === '%'
+          ? 'ลด ' + v.discountValue + '%' + (v.maxDiscount ? ' สูงสุด ' + fmt(v.maxDiscount) : '')
+          : 'ลด ' + fmt(v.discountValue);
+      }
+      function amountBig(v) { return v.discountKind === '%' ? v.discountValue + '%' : '฿' + Number(v.discountValue).toLocaleString('th-TH'); }
+      var VC_COLOR = { platform: 'var(--c-primary)', shipping: 'var(--c-success)', seller: 'var(--c-accent)' };
+      function usedVoucherIds() {
+        // โค้ดที่ถูกใช้ไปแล้วในคำสั่งซื้อของฉัน
+        var set = {};
+        myOrders().forEach(function (o) { (o.appliedVoucherIds || []).forEach(function (id) { set[id] = 1; }); });
+        return set;
+      }
+      function starRow(n) { return '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n); }
+
+      /* ========================================================= render */
+      function render() {
+        var orders = myOrders();
+        var counts = { total: orders.length, 'รอชำระ': 0, 'กำลังจัดส่ง': 0, 'สำเร็จ': 0 };
+        orders.forEach(function (o) { if (counts[o.status] != null) counts[o.status]++; });
+        var addresses = myAddresses();
+        var vouchers = S.getCollectedVouchers();
+        var follows = S.getFollows();
+        var reviews = myReviews();
+
+        root.innerHTML =
+          heroHtml() +
+          statsHtml(orders.length, vouchers.length, follows.length, addresses.length) +
+          orderRowHtml(counts) +
+          addressSecHtml(addresses) +
+          voucherSecHtml(vouchers) +
+          followSecHtml(follows) +
+          reviewSecHtml(reviews);
+
+        // refresh cart badge (header ถูก mount โดย app.js แล้ว)
+        var b = document.querySelector('[data-cart-badge]'); if (b) b.textContent = S.cartCount();
+      }
+
+      function heroHtml() {
+        return '<div class="card pf-hero">' +
+          '  <div class="ava"><img src="' + (user.avatar || '') + '" alt=""></div>' +
+          '  <div class="who"><h1>' + esc(user.name || 'บัญชีของฉัน') + '</h1>' +
+          '    <div class="sub">' + esc(user.email || '') +
+              (user.phone ? '<span class="dot">·</span>' + esc(user.phone) : '') +
+              '<span class="dot">·</span><span class="badge badge-gold">สมาชิก Paopee</span></div>' +
+          '  </div>' +
+          '  <button class="btn btn-outline btn-sm pf-logout" data-logout>ออกจากระบบ</button>' +
+          '</div>';
+      }
+
+      function statsHtml(nOrd, nVc, nFl, nAddr) {
+        return '<div class="pf-stats">' +
+          '<a class="pf-tile" href="orders.html"><span class="ic">📦</span><div class="n">' + nOrd + '</div><div class="l">คำสั่งซื้อ</div></a>' +
+          '<a class="pf-tile" href="voucher.html"><span class="ic">🎟️</span><div class="n">' + nVc + '</div><div class="l">โค้ดของฉัน</div></a>' +
+          '<a class="pf-tile" href="#follows"><span class="ic">🏪</span><div class="n">' + nFl + '</div><div class="l">ร้านที่ติดตาม</div></a>' +
+          '<a class="pf-tile" href="#addresses"><span class="ic">📍</span><div class="n">' + nAddr + '</div><div class="l">ที่อยู่</div></a>' +
+          '</div>';
+      }
+
+      function orderRowHtml(c) {
+        function cell(status, ic, label) {
+          return '<a class="pf-ord" href="orders.html?status=' + encodeURIComponent(status) + '">' +
+            '<span class="ic">' + ic + '</span><span class="n">' + (c[status] || 0) + '</span><span class="l">' + label + '</span></a>';
+        }
+        return '<div class="pf-sec">' +
+          '<div class="pf-sec-head"><h2>🧾 คำสั่งซื้อของฉัน</h2><a class="more" href="orders.html">ดูทั้งหมด →</a></div>' +
+          '<div class="pf-orders">' +
+            cell('รอชำระ', '💳', 'รอชำระ') +
+            cell('กำลังจัดส่ง', '🚚', 'กำลังจัดส่ง') +
+            cell('สำเร็จ', '✅', 'สำเร็จ') +
+          '</div></div>';
+      }
+
+      /* ---------- addresses ---------- */
+      function addressSecHtml(list) {
+        var cards = list.map(function (a) {
+          return '<div class="card addr' + (a.isDefault ? ' def' : '') + '" data-aid="' + esc(a.id) + '">' +
+            '<div class="nm">' + esc(a.recipientName) + (a.isDefault ? ' <span class="badge badge-gold">ค่าเริ่มต้น</span>' : '') + '</div>' +
+            '<div class="ph">' + esc(a.phone) + '</div>' +
+            '<div class="ln">' + esc(a.addressLine + ' แขวง/ตำบล ' + a.district + ' ' + a.province + ' ' + a.zipcode) + '</div>' +
+            '<div class="acts">' +
+              (a.isDefault ? '' : '<button data-setdef="' + esc(a.id) + '">ตั้งเป็นค่าเริ่มต้น</button>') +
+              '<button class="danger" data-deladdr="' + esc(a.id) + '">ลบ</button>' +
+            '</div></div>';
+        }).join('');
+        cards += '<button type="button" class="addr-add" data-addaddr><span class="plus">＋</span>เพิ่มที่อยู่ใหม่</button>';
+        return '<div class="pf-sec" id="addresses">' +
+          '<div class="pf-sec-head"><h2>📍 ที่อยู่จัดส่ง</h2></div>' +
+          '<div class="addr-grid" data-addr-grid>' + cards + '</div>' +
+          '<div data-addr-form-slot></div></div>';
+      }
+
+      function addrFormHtml() {
+        return '<div class="card addr-form" style="margin-top:var(--space-4)"><h3 style="margin:0 0 var(--space-4)">เพิ่มที่อยู่ใหม่</h3>' +
+          '<div class="grid">' +
+          '  <div><label>ชื่อผู้รับ</label><input data-f="recipientName" placeholder="เช่น สมชาย ใจดี"></div>' +
+          '  <div><label>เบอร์โทร</label><input data-f="phone" inputmode="tel" placeholder="08x-xxx-xxxx"></div>' +
+          '  <div class="full"><label>ที่อยู่ (บ้านเลขที่ / อาคาร / ถนน)</label><input data-f="addressLine" placeholder="99/1 คอนโด ... ถนน ..."></div>' +
+          '  <div><label>แขวง/ตำบล/เขต</label><input data-f="district" placeholder="เช่น วัฒนา"></div>' +
+          '  <div><label>จังหวัด</label><input data-f="province" placeholder="เช่น กรุงเทพมหานคร"></div>' +
+          '  <div><label>รหัสไปรษณีย์</label><input data-f="zipcode" inputmode="numeric" maxlength="5" placeholder="10110"></div>' +
+          '  <div class="full"><label class="chk"><input type="checkbox" data-f="isDefault"> ตั้งเป็นที่อยู่ค่าเริ่มต้น</label></div>' +
+          '</div>' +
+          '<div class="frm-acts"><button class="btn btn-primary btn-sm" data-saveaddr>บันทึกที่อยู่</button>' +
+          '<button class="btn btn-outline btn-sm" data-canceladdr>ยกเลิก</button></div></div>';
+      }
+
+      /* ---------- vouchers ---------- */
+      function voucherSecHtml(collectedIds) {
+        var used = usedVoucherIds();
+        var body;
+        if (!collectedIds.length) {
+          body = '<div class="pf-empty">ยังไม่มีโค้ดในบัญชี — ไปที่ <a href="voucher.html">ศูนย์รวมโค้ดส่วนลด</a> เพื่อเก็บโค้ด</div>';
+        } else {
+          body = '<div class="vc-mini-grid">' + collectedIds.map(function (id) {
+            var v = (D.vouchers || []).find(function (x) { return x.id === id; });
+            if (!v) return '';
+            var isUsed = !!used[id];
+            var seller = v.sellerId ? P.data.sellerById(v.sellerId) : null;
+            return '<div class="vc-mini' + (isUsed ? ' used' : '') + '">' +
+              '<div class="amt" style="background:' + (VC_COLOR[v.type] || 'var(--c-primary)') + '">' + amountBig(v) + '</div>' +
+              '<div class="info"><div class="code">' + esc(v.code) +
+                (isUsed ? ' <span class="badge badge-soft">ใช้แล้ว</span>' : '') +
+                (seller ? ' <span class="badge badge-gold">' + esc(seller.name) + '</span>' : '') + '</div>' +
+              '<div class="meta">' + esc(discountText(v)) + ' · ถึง ' + fmtDate(v.expiry) + '</div></div></div>';
+          }).join('') + '</div>';
+        }
+        return '<div class="pf-sec">' +
+          '<div class="pf-sec-head"><h2>🎟️ โค้ดส่วนลดของฉัน</h2><a class="more" href="voucher.html">เก็บเพิ่ม →</a></div>' +
+          body + '</div>';
+      }
+
+      /* ---------- follows ---------- */
+      function followSecHtml(sids) {
+        var body;
+        if (!sids.length) {
+          body = '<div class="pf-empty">ยังไม่ได้ติดตามร้านค้า — กดติดตามร้านโปรดเพื่อไม่พลาดสินค้าใหม่</div>';
+        } else {
+          body = '<div class="fl-grid">' + sids.map(function (sid) {
+            var s = P.data.sellerById(sid);
+            if (!s) return '';
+            var pc = P.data.productsOfSeller(sid).length;
+            return '<div class="card fl" data-sid="' + esc(sid) + '">' +
+              '<a class="logo" href="seller.html?id=' + esc(sid) + '"><img src="' + (s.logo || '') + '" alt=""></a>' +
+              '<div class="info"><div class="nm"><a href="seller.html?id=' + esc(sid) + '">' + esc(s.name) + '</a></div>' +
+              '<div class="mt">★ ' + (s.rating || '-') + ' · ' + pc + ' สินค้า</div></div>' +
+              '<button class="btn btn-outline btn-sm" data-unfollow="' + esc(sid) + '">เลิกติดตาม</button></div>';
+          }).join('') + '</div>';
+        }
+        return '<div class="pf-sec" id="follows">' +
+          '<div class="pf-sec-head"><h2>🏪 ร้านที่ติดตาม</h2></div>' + body + '</div>';
+      }
+
+      /* ---------- my reviews ---------- */
+      function reviewSecHtml(list) {
+        var body;
+        if (!list.length) {
+          body = '<div class="pf-empty">ยังไม่มีรีวิว — รีวิวสินค้าที่ได้รับแล้วเพื่อช่วยผู้ซื้อคนอื่น</div>';
+        } else {
+          var sorted = list.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
+          body = sorted.map(function (r) {
+            var pr = P.data.productById(r.productId);
+            var real = pr ? P.data.photoUrl(pr) : '', svg = pr ? P.data.primaryImage(pr) : '';
+            var src = real || svg;
+            var onerr = real ? ' onerror="this.onerror=null;this.src=\'' + svg + '\'"' : '';
+            return '<div class="card myrv" style="margin-bottom:var(--space-3)">' +
+              '<a class="thumb" href="product.html?id=' + esc(r.productId) + '"><img src="' + src + '" alt=""' + onerr + '></a>' +
+              '<div><div class="nm"><a href="product.html?id=' + esc(r.productId) + '">' + esc(pr ? pr.name : 'สินค้า') + '</a></div>' +
+              (r.comment ? '<div class="cm">' + esc(r.comment) + '</div>' : '') + '</div>' +
+              '<div class="rt">' + starRow(r.rating) + '<span class="d">' + fmtDate(r.date) + '</span></div></div>';
+          }).join('');
+        }
+        return '<div class="pf-sec">' +
+          '<div class="pf-sec-head"><h2>⭐ รีวิวของฉัน</h2></div>' + body + '</div>';
+      }
+
+      /* ========================================================= events */
+      root.addEventListener('click', function (e) {
+        var t = e.target;
+
+        // logout
+        if (t.closest('[data-logout]')) {
+          if (!confirm('ออกจากระบบ Paopee ?')) return;
+          S.logout();
+          location.href = 'index.html';
+          return;
+        }
+
+        // open add-address form
+        if (t.closest('[data-addaddr]')) {
+          var slot = root.querySelector('[data-addr-form-slot]');
+          if (slot && !slot.querySelector('.addr-form')) {
+            slot.innerHTML = addrFormHtml();
+            slot.querySelector('input').focus();
+            slot.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          return;
+        }
+        if (t.closest('[data-canceladdr]')) {
+          var slot2 = root.querySelector('[data-addr-form-slot]'); if (slot2) slot2.innerHTML = '';
+          return;
+        }
+        if (t.closest('[data-saveaddr]')) {
+          saveAddress(); return;
+        }
+
+        // set default address
+        var sd = t.closest('[data-setdef]');
+        if (sd) {
+          var all = S.getAddresses();
+          all.forEach(function (a) { if (a.userId === user.id) a.isDefault = (a.id === sd.dataset.setdef); });
+          writeAddresses(all); render(); return;
+        }
+
+        // delete address
+        var da = t.closest('[data-deladdr]');
+        if (da) {
+          if (!confirm('ลบที่อยู่นี้?')) return;
+          var wasDefault = false;
+          var kept = S.getAddresses().filter(function (a) {
+            if (a.id === da.dataset.deladdr) { wasDefault = a.isDefault; return false; }
+            return true;
+          });
+          // ถ้าลบตัว default ออก → ตั้งตัวแรกของ user เป็น default แทน
+          if (wasDefault) {
+            var mine = kept.filter(function (a) { return a.userId === user.id; });
+            if (mine.length) mine[0].isDefault = true;
+          }
+          writeAddresses(kept); render(); return;
+        }
+
+        // unfollow
+        var uf = t.closest('[data-unfollow]');
+        if (uf) {
+          S.toggleFollow(uf.dataset.unfollow); render(); return;
+        }
+      });
+
+      function saveAddress() {
+        var slot = root.querySelector('[data-addr-form-slot]');
+        if (!slot) return;
+        function val(f) { var el = slot.querySelector('[data-f="' + f + '"]'); return el ? el.value.trim() : ''; }
+        var rec = val('recipientName'), phone = val('phone'), line = val('addressLine'),
+            district = val('district'), province = val('province'), zip = val('zipcode');
+        if (!rec || !phone || !line || !district || !province || !zip) {
+          alert('กรุณากรอกข้อมูลที่อยู่ให้ครบทุกช่อง'); return;
+        }
+        var makeDefault = !!slot.querySelector('[data-f="isDefault"]').checked;
+        var all = S.getAddresses();
+        // ถ้ายังไม่มีที่อยู่เลย → ให้เป็น default อัตโนมัติ
+        if (!myAddresses().length) makeDefault = true;
+        if (makeDefault) all.forEach(function (a) { if (a.userId === user.id) a.isDefault = false; });
+        all.push({
+          id: 'a' + Date.now(), userId: user.id,
+          recipientName: rec, phone: phone, addressLine: line,
+          district: district, province: province, zipcode: zip,
+          isDefault: makeDefault
+        });
+        writeAddresses(all);
+        slot.innerHTML = '';
+        render();
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>

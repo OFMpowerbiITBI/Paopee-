@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ใบเสร็จรับเงิน — Paopee</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    .rc-wrap{max-width:760px;margin:0 auto;padding:var(--space-6) 0 var(--space-9)}
+    .rc-back{display:inline-flex;margin-bottom:var(--space-4);font-size:14px}
+    .rc{padding:var(--space-7)}
+    .rc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-4);border-bottom:2px solid var(--c-primary);padding-bottom:var(--space-5);margin-bottom:var(--space-5)}
+    .rc-top .brand{font-size:30px}
+    .rc-top .doc{font-size:13px;color:var(--c-ink-3);margin-top:2px}
+    .rc-top .meta{text-align:right;font-size:13px;color:var(--c-ink-2);line-height:1.9}
+    .rc-top .meta .oid{font-family:ui-monospace,monospace;font-weight:600;color:var(--c-ink)}
+    .rc-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-5);margin-bottom:var(--space-6)}
+    .rc-box h4{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--c-ink-3);margin:0 0 var(--space-2)}
+    .rc-box .v{font-size:14px;line-height:1.6}
+    .rc-box .v b{font-weight:600}
+    table.rc-tbl{width:100%;border-collapse:collapse;font-size:14px}
+    .rc-tbl th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--c-ink-3);border-bottom:1px solid var(--c-border-strong);padding:0 0 var(--space-3)}
+    .rc-tbl th.r,.rc-tbl td.r{text-align:right}
+    .rc-tbl td{padding:var(--space-3) 0;border-bottom:1px solid var(--c-border);vertical-align:top}
+    .rc-tbl .sname{font-weight:600;background:var(--c-surface-2)}
+    .rc-tbl .sname td{padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--c-border)}
+    .rc-tbl .vr{color:var(--c-ink-3);font-size:12px}
+    .rc-tot{margin-left:auto;width:300px;max-width:100%;margin-top:var(--space-5)}
+    .rc-tot .row{display:flex;justify-content:space-between;padding:var(--space-2) 0;color:var(--c-ink-2);font-size:14px}
+    .rc-tot .row.disc{color:var(--c-success)}
+    .rc-tot .grand{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--c-primary);margin-top:var(--space-2);padding-top:var(--space-3)}
+    .rc-tot .grand b{font-size:24px;color:var(--c-primary)}
+    .rc-vouchers{margin-top:var(--space-4);font-size:13px;color:var(--c-ink-2)}
+    .rc-vouchers .badge{margin-right:6px}
+    .rc-foot{border-top:1px dashed var(--c-border-strong);margin-top:var(--space-6);padding-top:var(--space-4);font-size:12px;color:var(--c-ink-3);text-align:center}
+    .rc-actions{display:flex;gap:var(--space-3);justify-content:center;margin-top:var(--space-5)}
+    @media print{
+      #app-header,#app-footer,.rc-back,.rc-actions,.chat-fab,.chat-panel{display:none!important}
+      body{background:#fff}
+      .rc{box-shadow:none;border:0}
+      .rc-wrap{padding:0}
+    }
+  </style>
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="container">
+    <div class="rc-wrap">
+      <a class="rc-back" href="orders.html">← กลับไปคำสั่งซื้อของฉัน</a>
+      <div id="receipt"></div>
+    </div>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+  <script src="pricing.js"></script>
+  <script>
+    (function () {
+      var P = window.Paopee, S = P.state, D = window.PaopeeData;
+      var esc = P.escapeHtml, fmt = P.fmtBaht;
+      var root = document.getElementById('receipt');
+      var id = P.qs('id');
+
+      /* ---- login gate (พก id ไปด้วย) ---- */
+      if (!S.isLoggedIn()) { location.replace('login.html?next=' + encodeURIComponent('receipt.html?id=' + (id || ''))); return; }
+      var user = S.getUser();
+
+      function notFound(msg) {
+        root.innerHTML = '<div class="card empty">' +
+          '<div class="ico">🧾</div>' +
+          '<h2 style="font-family:var(--font-serif)">ไม่พบใบเสร็จ</h2>' +
+          '<p>' + esc(msg || 'ไม่พบคำสั่งซื้อนี้ หรือคุณไม่มีสิทธิ์เข้าถึง') + '</p>' +
+          '<p style="margin-top:20px"><a class="btn btn-primary" href="orders.html">ดูคำสั่งซื้อของฉัน</a></p>' +
+          '</div>';
+      }
+
+      var order = S.getOrders().find(function (o) { return o.id === id; });
+      if (!order) { notFound(); return; }
+      if (order.userId !== user.id) { notFound('คำสั่งซื้อนี้ไม่ได้อยู่ในบัญชีของคุณ'); return; }
+
+      /* ---- normalize items + pricing (รองรับทั้ง order ใหม่ และ order ที่ seed ไว้) ---- */
+      function itemsOf(o) {
+        if (o.items && o.items.length) return o.items;
+        return (D.order_items || []).filter(function (oi) { return oi.orderId === o.id; });
+      }
+      var items = itemsOf(order);
+      var subtotal = items.reduce(function (a, i) { return a + i.priceSnapshot * i.qty; }, 0);
+      var shipTotal = items.reduce(function (a, i) { return a + (i.shippingFee || 0); }, 0);
+      var pricing = order.pricing || (function () {
+        var grand = order.totalAmount != null ? order.totalAmount : subtotal + shipTotal;
+        return { subtotal: subtotal, shippingTotal: shipTotal, discountTotal: Math.max(0, subtotal + shipTotal - grand), grandTotal: grand };
+      })();
+
+      function fmtDate(iso) {
+        if (!iso) return '-';
+        var d = new Date(iso); if (isNaN(d.getTime())) return esc(iso);
+        var p = function (n) { return (n < 10 ? '0' : '') + n; };
+        return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ' น.';
+      }
+
+      /* ---- address ---- */
+      var addr = S.getAddresses().find(function (a) { return a.id === order.addressId; });
+      var addrHtml = addr
+        ? '<b>' + esc(addr.recipientName) + '</b> · ' + esc(addr.phone) + '<br>' +
+          esc(addr.addressLine + ' แขวง/ตำบล ' + addr.district + ' ' + addr.province + ' ' + addr.zipcode)
+        : '<span class="muted">ไม่พบข้อมูลที่อยู่</span>';
+
+      /* ---- vouchers ---- */
+      var vcHtml = '';
+      var vcIds = order.appliedVoucherIds || [];
+      if (vcIds.length) {
+        vcHtml = '<div class="rc-vouchers">โค้ดที่ใช้: ' + vcIds.map(function (vid) {
+          var v = (D.vouchers || []).find(function (x) { return x.id === vid; });
+          return '<span class="badge badge-gold">' + esc(v ? v.code : vid) + '</span>';
+        }).join('') + '</div>';
+      }
+
+      /* ---- items table grouped by seller ---- */
+      var groups = [], map = {};
+      items.forEach(function (it) {
+        var sid = it.sellerId || 'x';
+        if (!map[sid]) { map[sid] = { sid: sid, seller: P.data.sellerById(sid), items: [] }; groups.push(map[sid]); }
+        map[sid].items.push(it);
+      });
+      var rowsHtml = groups.map(function (g) {
+        var head = '<tr class="sname"><td colspan="4">🏬 ' + esc(g.seller ? g.seller.name : 'ร้านค้า') + '</td></tr>';
+        var body = g.items.map(function (it) {
+          return '<tr><td>' + esc(it.productNameSnapshot || 'สินค้า') + '</td>' +
+            '<td class="r">' + fmt(it.priceSnapshot) + '</td>' +
+            '<td class="r">' + it.qty + '</td>' +
+            '<td class="r">' + fmt(it.priceSnapshot * it.qty) + '</td></tr>';
+        }).join('');
+        return head + body;
+      }).join('');
+
+      /* ---- totals (แสดง breakdown ถ้ามี ไม่งั้นรวมเป็นส่วนลดเดียว) ---- */
+      var totRows = '<div class="row"><span>ยอดรวมสินค้า</span><span>' + fmt(pricing.subtotal) + '</span></div>' +
+        '<div class="row"><span>ค่าจัดส่ง</span><span>' + (pricing.shippingTotal ? fmt(pricing.shippingTotal) : 'ฟรี') + '</span></div>';
+      if (pricing.platformDiscount || pricing.shippingDiscount || pricing.sellerDiscount) {
+        if (pricing.platformDiscount) totRows += '<div class="row disc"><span>ส่วนลดทั้งบิล</span><span>−' + fmt(pricing.platformDiscount) + '</span></div>';
+        if (pricing.shippingDiscount) totRows += '<div class="row disc"><span>ส่วนลดค่าจัดส่ง</span><span>−' + fmt(pricing.shippingDiscount) + '</span></div>';
+        if (pricing.sellerDiscount) totRows += '<div class="row disc"><span>ส่วนลดร้านค้า</span><span>−' + fmt(pricing.sellerDiscount) + '</span></div>';
+      } else if (pricing.discountTotal) {
+        totRows += '<div class="row disc"><span>ส่วนลด</span><span>−' + fmt(pricing.discountTotal) + '</span></div>';
+      }
+
+      var statusBadge = { 'สำเร็จ': 'badge-success', 'กำลังจัดส่ง': 'badge-soft', 'รอชำระ': 'badge-gold' }[order.status] || 'badge-soft';
+
+      root.innerHTML =
+        '<div class="card rc">' +
+        '  <div class="rc-top">' +
+        '    <div><span class="brand">Pao<b>pee</b></span><div class="doc">ใบเสร็จรับเงิน / สรุปคำสั่งซื้อ (เอกสารจำลอง)</div></div>' +
+        '    <div class="meta">เลขที่ <span class="oid">' + esc(order.id) + '</span><br>' +
+        '      วันที่ ' + fmtDate(order.createdAt) + '<br>' +
+        '      สถานะ <span class="badge ' + statusBadge + '">' + esc(order.status) + '</span></div>' +
+        '  </div>' +
+        '  <div class="rc-grid">' +
+        '    <div class="rc-box"><h4>จัดส่งถึง</h4><div class="v">' + addrHtml + '</div></div>' +
+        '    <div class="rc-box"><h4>ชำระโดย</h4><div class="v"><b>' + esc(order.paymentMethod || '-') + '</b></div>' +
+        '      <h4 style="margin-top:16px">ลูกค้า</h4><div class="v">' + esc(user.name || '-') + '<br>' + esc(user.email || '') + '</div></div>' +
+        '  </div>' +
+        '  <table class="rc-tbl"><thead><tr><th>รายการ</th><th class="r">ราคา/ชิ้น</th><th class="r">จำนวน</th><th class="r">รวม</th></tr></thead>' +
+        '    <tbody>' + rowsHtml + '</tbody></table>' +
+        '  <div class="rc-tot">' + totRows +
+        '    <div class="grand"><span>ยอดชำระทั้งสิ้น</span><b>' + fmt(pricing.grandTotal) + '</b></div>' +
+        '  </div>' +
+        vcHtml +
+        '  <div class="rc-foot">ขอบคุณที่ช้อปกับ Paopee · เอกสารนี้เป็นข้อมูลจำลองเพื่อการออกแบบเท่านั้น ไม่ใช่ใบกำกับภาษี</div>' +
+        '</div>' +
+        '<div class="rc-actions">' +
+        '  <button class="btn btn-primary" id="printBtn">🖨 พิมพ์ / บันทึก PDF</button>' +
+        '  <a class="btn btn-outline" href="orders.html">คำสั่งซื้อของฉัน</a>' +
+        '</div>';
+
+      var pb = document.getElementById('printBtn');
+      if (pb) pb.addEventListener('click', function () { window.print(); });
+    })();
+  </script>
+</body>
+</html>

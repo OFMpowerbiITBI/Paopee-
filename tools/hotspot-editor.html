@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>วางจุดสินค้าบนภาพห้อง — Paopee</title>
+<style>
+  :root{--ink:#1D1B18;--ink2:#5E5A54;--ink3:#8A857D;--line:#E3DDD3;
+        --paper:#FBF7F2;--card:#fff;--primary:#1B2A4A;--accent:#B9975B}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font:15px/1.55 "IBM Plex Sans Thai","Noto Sans Thai",-apple-system,"Segoe UI",Tahoma,sans-serif}
+  header{padding:18px 22px;background:var(--card);border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:18px}
+  header p{margin:4px 0 0;font-size:13px;color:var(--ink2)}
+  main{display:grid;grid-template-columns:1fr 330px;gap:18px;padding:18px 22px;align-items:start}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .card h2{margin:0 0 12px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+
+  #stage{position:relative;border-radius:10px;overflow:hidden;background:#EFE9E1;
+    border:1px solid var(--line);cursor:crosshair}
+  #stage img{display:block;width:100%;height:auto}
+  #empty{padding:70px 20px;text-align:center;color:var(--ink3);font-size:14px}
+  .pin{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;
+    background:#fff;border:2px solid var(--primary);box-shadow:0 2px 8px rgba(0,0,0,.3);
+    display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;
+    color:var(--primary);cursor:grab;user-select:none}
+  .pin.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+  .pin:active{cursor:grabbing}
+
+  label{display:block;font-size:12px;color:var(--ink2);margin:10px 0 4px}
+  select,input[type=text]{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;
+    font:inherit;font-size:13px;background:#fff}
+  button{font:inherit;font-size:13px;padding:8px 12px;border-radius:6px;
+    border:1px solid var(--line);background:#fff;cursor:pointer}
+  button:hover{border-color:var(--primary)}
+  button.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+  button.danger:hover{border-color:#B4433A;color:#B4433A}
+  .row{display:flex;gap:8px;margin-top:12px}
+  .row button{flex:1}
+
+  ul.pins{list-style:none;margin:10px 0 0;padding:0;max-height:230px;overflow:auto}
+  ul.pins li{display:flex;gap:8px;align-items:center;padding:7px 9px;border:1px solid var(--line);
+    border-radius:6px;margin-bottom:5px;font-size:12.5px;cursor:pointer}
+  ul.pins li.sel{border-color:var(--accent);background:#FDF8EF}
+  ul.pins .n{width:20px;height:20px;border-radius:50%;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:10px;flex:none}
+  ul.pins .x{margin-left:auto;color:var(--ink3)}
+
+  textarea{width:100%;height:190px;padding:10px;border:1px solid var(--line);border-radius:6px;
+    font:12px/1.5 ui-monospace,Menlo,monospace;background:#FBFAF8;resize:vertical}
+  .hint{font-size:12px;color:var(--ink3);margin:8px 0 0;line-height:1.6}
+  .warn{font-size:12px;color:#8A5D0A;background:#FFF8EB;border:1px solid #F0DFBC;
+    border-radius:6px;padding:9px 11px;margin-top:12px;line-height:1.6}
+  @media (max-width:960px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>วางจุดสินค้าบนภาพห้อง</h1>
+  <p>ใช้ตอนมีภาพถ่ายห้องจริงแล้ว — คลิกบนภาพเพื่อวางจุด เลือกสินค้า แล้วคัดลอกโค้ดไปวางใน <code>web/scenes.js</code></p>
+</header>
+
+<main>
+  <div>
+    <div id="stage"><div id="empty">เลือกไฟล์ภาพห้องทางขวาเพื่อเริ่ม</div></div>
+    <p class="hint">
+      คลิกบนภาพ = วางจุดใหม่ · ลากจุด = ย้ายตำแหน่ง · คลิกจุดในรายการ = เลือกเพื่อเปลี่ยนสินค้าหรือลบ
+    </p>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>1. ภาพห้อง</h2>
+      <input type="file" id="file" accept="image/*">
+      <label>หรือวาง URL ภาพ (เช่นจาก Unsplash)</label>
+      <div style="display:flex;gap:6px">
+        <input type="text" id="url" placeholder="https://images.unsplash.com/photo-...">
+        <button id="loadUrl">โหลด</button>
+      </div>
+      <label>ชื่อไฟล์ที่จะใช้ใน scenes.js</label>
+      <input type="text" id="imgPath" value="images/room-01.jpg">
+      <p class="hint">คัดลอกไฟล์ภาพไปไว้ที่ <code>web/images/</code> แล้วใส่ชื่อให้ตรงกัน</p>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>2. จุดสินค้า <span id="count" style="float:right;font-weight:400">0</span></h2>
+      <label>สินค้าของจุดที่เลือก</label>
+      <select id="prod"></select>
+      <ul class="pins" id="list"></ul>
+      <div class="row">
+        <button id="del" class="danger">ลบจุดที่เลือก</button>
+        <button id="clear">ล้างทั้งหมด</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>3. โค้ดสำหรับ scenes.js</h2>
+      <label>ชื่อฉาก</label>
+      <input type="text" id="title" value="ห้องนั่งเล่นโทนอบอุ่น">
+      <textarea id="out" readonly></textarea>
+      <div class="row">
+        <button id="copy" class="primary">คัดลอกโค้ด</button>
+      </div>
+      <p class="hint">วางแทนที่ object ของฉากนั้นใน <code>web/scenes.js</code></p>
+      <div class="warn">
+        <b>สำคัญ</b> — <code>scenes.js</code> ถูกสร้างทับทุกครั้งที่รัน
+        <code>tools/make-scenes.py</code> ถ้าใช้ภาพถ่ายจริงแล้ว อย่ารันสคริปต์นั้นอีก
+        ไม่งั้นจะทับพิกัดที่วางไว้
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../web/data.js"></script>
+<script>
+/**
+ * เครื่องมือวางจุดสินค้าบนภาพห้อง
+ * ------------------------------------------------------------------------
+ * มีไว้สำหรับตอนที่ Paopee ได้ภาพถ่ายห้องจริงมาแล้ว
+ *
+ * ภาพที่ระบบสร้างเองด้วย tools/make-scenes.py จะได้พิกัดจุดมาฟรี เพราะรู้
+ * ตำแหน่ง 3 มิติของสินค้าอยู่แล้ว แต่ภาพถ่ายจริงไม่มีข้อมูลนั้น ต้องมีคนชี้ว่า
+ * โซฟาอยู่ตรงไหนในภาพ เครื่องมือนี้ทำให้ชี้ด้วยการคลิก แทนการเดาตัวเลข
+ * เปอร์เซ็นต์แล้วรีเฟรชดูทีละครั้ง
+ *
+ * ไม่ต้องติดตั้งอะไร เปิดไฟล์นี้ด้วยเบราว์เซอร์ได้เลย
+ */
+(function () {
+  'use strict';
+
+  var PRODUCTS = (window.PaopeeData && window.PaopeeData.products) || [];
+  var pins = [];
+  var sel = -1;
+  var imgEl = null;
+
+  var stage = document.getElementById('stage');
+  var listEl = document.getElementById('list');
+  var prodEl = document.getElementById('prod');
+  var outEl = document.getElementById('out');
+
+  PRODUCTS.forEach(function (p) {
+    var o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = p.name + '  (' + p.basePrice.toLocaleString('th-TH') + ' ฿)';
+    prodEl.appendChild(o);
+  });
+
+  document.getElementById('file').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var url = URL.createObjectURL(f);
+    stage.innerHTML = '';
+    imgEl = document.createElement('img');
+    imgEl.src = url;
+    imgEl.onload = draw;
+    stage.appendChild(imgEl);
+    // เดาชื่อไฟล์ปลายทางจากชื่อไฟล์ที่เลือก ลดโอกาสพิมพ์ผิด
+    document.getElementById('imgPath').value = 'images/' + f.name;
+  });
+
+  // รับ URL ภาพด้วย เพราะภาพห้องจริงมักอยู่บนเน็ตอยู่แล้ว
+  // ไม่ต้องดาวน์โหลดมาก่อนแล้วค่อยอัปโหลดกลับ
+  document.getElementById('loadUrl').addEventListener('click', function () {
+    var u = document.getElementById('url').value.trim();
+    if (!u) return;
+    stage.innerHTML = '';
+    imgEl = document.createElement('img');
+    imgEl.crossOrigin = 'anonymous';
+    imgEl.src = u;
+    imgEl.onload = draw;
+    imgEl.onerror = function () {
+      stage.innerHTML = '<div id="empty">โหลดภาพจาก URL นี้ไม่ได้ ลองดาวน์โหลดมาแล้วเลือกไฟล์แทน</div>';
+      imgEl = null;
+    };
+    stage.appendChild(imgEl);
+    document.getElementById('imgPath').value = u;
+  });
+
+  stage.addEventListener('click', function (e) {
+    if (!imgEl || e.target.classList.contains('pin')) return;
+    var r = stage.getBoundingClientRect();
+    pins.push({
+      productId: prodEl.value || (PRODUCTS[0] && PRODUCTS[0].id),
+      x: +(((e.clientX - r.left) / r.width) * 100).toFixed(1),
+      y: +(((e.clientY - r.top) / r.height) * 100).toFixed(1),
+    });
+    sel = pins.length - 1;
+    draw();
+  });
+
+  function draw() {
+    if (!imgEl) return;
+    Array.prototype.slice.call(stage.querySelectorAll('.pin')).forEach(function (n) { n.remove(); });
+
+    pins.forEach(function (p, i) {
+      var el = document.createElement('div');
+      el.className = 'pin' + (i === sel ? ' sel' : '');
+      el.style.left = p.x + '%';
+      el.style.top = p.y + '%';
+      el.textContent = i + 1;
+      el.addEventListener('pointerdown', function (ev) {
+        ev.stopPropagation();
+        sel = i;
+        prodEl.value = p.productId;
+        el.setPointerCapture(ev.pointerId);
+        var move = function (m) {
+          var r = stage.getBoundingClientRect();
+          p.x = +Math.max(0, Math.min(100, ((m.clientX - r.left) / r.width) * 100)).toFixed(1);
+          p.y = +Math.max(0, Math.min(100, ((m.clientY - r.top) / r.height) * 100)).toFixed(1);
+          el.style.left = p.x + '%';
+          el.style.top = p.y + '%';
+          emit();
+        };
+        var up = function () {
+          el.removeEventListener('pointermove', move);
+          el.removeEventListener('pointerup', up);
+          draw();
+        };
+        el.addEventListener('pointermove', move);
+        el.addEventListener('pointerup', up);
+        draw();
+      });
+      stage.appendChild(el);
+    });
+
+    listEl.innerHTML = pins.map(function (p, i) {
+      var prod = PRODUCTS.filter(function (x) { return x.id === p.productId; })[0];
+      return '<li class="' + (i === sel ? 'sel' : '') + '" data-i="' + i + '">' +
+        '<span class="n">' + (i + 1) + '</span>' +
+        '<span>' + (prod ? prod.name : p.productId) + '</span>' +
+        '<span class="x">' + p.x + ', ' + p.y + '</span></li>';
+    }).join('');
+    Array.prototype.slice.call(listEl.querySelectorAll('li')).forEach(function (li) {
+      li.addEventListener('click', function () {
+        sel = +li.getAttribute('data-i');
+        prodEl.value = pins[sel].productId;
+        draw();
+      });
+    });
+
+    document.getElementById('count').textContent = pins.length + ' จุด';
+    emit();
+  }
+
+  prodEl.addEventListener('change', function () {
+    if (sel >= 0 && pins[sel]) { pins[sel].productId = prodEl.value; draw(); }
+  });
+  document.getElementById('del').addEventListener('click', function () {
+    if (sel >= 0) { pins.splice(sel, 1); sel = -1; draw(); }
+  });
+  document.getElementById('clear').addEventListener('click', function () {
+    pins = []; sel = -1; draw();
+  });
+  document.getElementById('title').addEventListener('input', emit);
+  document.getElementById('imgPath').addEventListener('input', emit);
+
+  function emit() {
+    var title = document.getElementById('title').value || 'ฉากใหม่';
+    var img = document.getElementById('imgPath').value || 'images/room.jpg';
+    var body = pins.map(function (p) {
+      return "      { productId: '" + p.productId + "', x: " + p.x + ', y: ' + p.y + ' }';
+    }).join(',\n');
+    outEl.value =
+      '  {\n' +
+      "    id: 'rs1',\n" +
+      "    roomId: 'r_living',\n" +
+      "    title: '" + title.replace(/'/g, "\\'") + "',\n" +
+      "    image: '" + img + "',\n" +
+      '    hotspots: [\n' + body + '\n' +
+      '    ],\n' +
+      '  },';
+  }
+
+  document.getElementById('copy').addEventListener('click', function () {
+    outEl.select();
+    var btn = this;
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(outEl.value).then(function () {
+        btn.textContent = 'คัดลอกแล้ว';
+        setTimeout(function () { btn.textContent = 'คัดลอกโค้ด'; }, 1600);
+      });
+      return;
+    }
+    btn.textContent = ok ? 'คัดลอกแล้ว' : 'กด Ctrl+C';
+    setTimeout(function () { btn.textContent = 'คัดลอกโค้ด'; }, 1600);
+  });
+
+  emit();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ค้นหา — Paopee</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    .sr-wrap{padding-bottom:var(--space-9)}
+    .sr-head{margin:var(--space-6) 0 var(--space-4)}
+    .sr-head h1{font-size:24px;margin:0}
+    .sr-head h1 .q{color:var(--c-primary)}
+    .sr-head .sub{color:var(--c-ink-3);font-size:14px;margin-top:4px}
+
+    /* matching stores */
+    .sr-stores{margin-bottom:var(--space-7)}
+    .sr-stores h2{font-size:18px;margin-bottom:var(--space-4);display:flex;align-items:center;gap:8px}
+    .sr-store-row{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-4)}
+    .sr-store{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4) var(--space-5)}
+    .sr-store .logo{width:48px;height:48px;flex:0 0 48px;border-radius:var(--radius-pill);overflow:hidden;background:var(--c-surface-2)}
+    .sr-store .logo img{width:100%;height:100%;object-fit:cover}
+    .sr-store .info{min-width:0}
+    .sr-store .info .nm{font-weight:600}
+    .sr-store .info .nm a{color:var(--c-ink)}
+    .sr-store .info .mt{color:var(--c-ink-3);font-size:13px;margin-top:2px}
+
+    /* toolbar (เหมือน category/seller) */
+    .tb{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin:var(--space-5) 0;flex-wrap:wrap}
+    .tb-chips{display:flex;gap:var(--space-2);flex-wrap:wrap;flex:1;min-width:0}
+    .tb-right{display:flex;align-items:center;gap:var(--space-3)}
+    .tb-right .cnt{color:var(--c-ink-3);font-size:13px}
+    .tb-right select{border:1px solid var(--c-border-strong);border-radius:var(--radius-sm);padding:8px 12px;font:inherit;background:var(--c-surface);cursor:pointer}
+
+    .sr-secline{margin:var(--space-6) 0 var(--space-4);font-size:18px;font-weight:600}
+
+    /* suggestions when empty/no result */
+    .sr-sugg{display:flex;gap:var(--space-2);flex-wrap:wrap;margin-top:var(--space-4)}
+    @media (max-width:720px){.sr-store-row{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="container">
+    <div class="sr-wrap" id="search"></div>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      var P = window.Paopee, S = P.state, D = window.PaopeeData;
+      var esc = P.escapeHtml, fmt = P.fmtBaht;
+      var root = document.getElementById('search');
+      var q = (P.qs('q') || '').trim();
+      var ql = q.toLowerCase();
+
+      var curCat = 'all';
+      var curSort = 'rec';
+      var inStockOnly = false;
+
+      function has(s) { return String(s || '').toLowerCase().indexOf(ql) >= 0; }
+
+      /* ---- จับคู่สินค้า: ชื่อสินค้า / หมวด / หมวดย่อย / ชื่อร้าน ---- */
+      function matchedProducts() {
+        if (!ql) return [];
+        return (D.products || []).filter(function (p) {
+          if (has(p.name)) return true;
+          var c = P.data.categoryById(p.categoryId); if (c && has(c.name)) return true;
+          var sc = (D.subcategories || []).find(function (s) { return s.id === p.subcategoryId; }); if (sc && has(sc.name)) return true;
+          var sl = P.data.sellerById(p.sellerId); if (sl && has(sl.name)) return true;
+          return false;
+        });
+      }
+      function matchedStores() {
+        if (!ql) return [];
+        return (D.sellers || []).filter(function (s) { return has(s.name) || has(s.description); });
+      }
+
+      var allMatches = matchedProducts();
+      var stores = matchedStores();
+
+      /* หมวดหมู่ที่ปรากฏในผลลัพธ์ (ไว้ทำชิปกรอง) */
+      var catIds = [];
+      allMatches.forEach(function (p) { if (catIds.indexOf(p.categoryId) < 0) catIds.push(p.categoryId); });
+
+      function sortProducts(list) {
+        var a = list.slice();
+        if (curSort === 'price_asc') a.sort(function (x, y) { return x.basePrice - y.basePrice; });
+        else if (curSort === 'price_desc') a.sort(function (x, y) { return y.basePrice - x.basePrice; });
+        else if (curSort === 'rating') a.sort(function (x, y) { return (y.ratingAvg || 0) - (x.ratingAvg || 0); });
+        else if (curSort === 'popular') a.sort(function (x, y) { return (y.reviewCount || 0) - (x.reviewCount || 0); });
+        else a.sort(function (x, y) { return ((y.ratingAvg || 0) * 10 + (y.reviewCount || 0)) - ((x.ratingAvg || 0) * 10 + (x.reviewCount || 0)); });
+        return a;
+      }
+      function currentList() {
+        var list = allMatches;
+        if (curCat !== 'all') list = list.filter(function (p) { return p.categoryId === curCat; });
+        if (inStockOnly) list = list.filter(function (p) { return p.stockStatus !== 'out_of_stock'; });
+        return sortProducts(list);
+      }
+
+      function storesHtml() {
+        if (!stores.length) return '';
+        var row = stores.map(function (s) {
+          var pc = P.data.productsOfSeller(s.id).length;
+          return '<div class="card sr-store">' +
+            '<a class="logo" href="seller.html?id=' + esc(s.id) + '"><img src="' + (s.logo || '') + '" alt=""></a>' +
+            '<div class="info"><div class="nm"><a href="seller.html?id=' + esc(s.id) + '">' + esc(s.name) + '</a></div>' +
+            '<div class="mt">★ ' + (s.rating || '-') + ' · ' + pc + ' สินค้า</div></div></div>';
+        }).join('');
+        return '<div class="sr-stores"><h2>🏬 ร้านค้าที่ตรงกับการค้นหา</h2><div class="sr-store-row">' + row + '</div></div>';
+      }
+
+      function toolbarHtml(shownCount) {
+        var chips = '<button class="chip' + (curCat === 'all' ? ' is-active' : '') + '" data-cat="all">ทั้งหมด</button>';
+        chips += catIds.map(function (cid) {
+          var c = P.data.categoryById(cid);
+          return '<button class="chip' + (curCat === cid ? ' is-active' : '') + '" data-cat="' + cid + '">' +
+            (c ? c.icon + ' ' + esc(c.name) : cid) + '</button>';
+        }).join('');
+        chips += '<button class="chip' + (inStockOnly ? ' is-active' : '') + '" data-stock>มีของพร้อมส่ง</button>';
+        return '<div class="tb"><div class="tb-chips">' + chips + '</div>' +
+          '<div class="tb-right"><span class="cnt">' + shownCount + ' รายการ</span>' +
+          '<select data-sort>' +
+          '  <option value="rec"' + (curSort === 'rec' ? ' selected' : '') + '>แนะนำ</option>' +
+          '  <option value="popular"' + (curSort === 'popular' ? ' selected' : '') + '>ยอดนิยม</option>' +
+          '  <option value="rating"' + (curSort === 'rating' ? ' selected' : '') + '>คะแนนรีวิว</option>' +
+          '  <option value="price_asc"' + (curSort === 'price_asc' ? ' selected' : '') + '>ราคา: ต่ำ → สูง</option>' +
+          '  <option value="price_desc"' + (curSort === 'price_desc' ? ' selected' : '') + '>ราคา: สูง → ต่ำ</option>' +
+          '</select></div></div>';
+      }
+
+      function suggestHtml() {
+        var cats = (D.categories || []).slice(0, 6).map(function (c) {
+          return '<a class="chip" href="category.html?cat=' + c.id + '">' + c.icon + ' ' + esc(c.name) + '</a>';
+        }).join('');
+        return '<div class="sr-sugg">' + cats + '</div>';
+      }
+
+      function render() {
+        // ไม่มีคำค้น
+        if (!ql) {
+          root.innerHTML = '<div class="sr-head"><h1>ค้นหาสินค้าและร้านค้า</h1>' +
+            '<div class="sub">พิมพ์ชื่อสินค้า หมวดหมู่ หรือชื่อร้านที่ช่องค้นหาด้านบน</div></div>' +
+            '<div class="sr-secline">หรือเลือกจากหมวดหมู่ยอดนิยม</div>' + suggestHtml();
+          var b0 = document.querySelector('[data-cart-badge]'); if (b0) b0.textContent = S.cartCount();
+          return;
+        }
+
+        var totalHits = allMatches.length + stores.length;
+        var head = '<div class="sr-head"><h1>ผลการค้นหา “<span class="q">' + esc(q) + '</span>”</h1>' +
+          '<div class="sub">พบ ' + totalHits + ' รายการที่เกี่ยวข้อง</div></div>';
+
+        // ไม่พบผลลัพธ์เลย — คงกล่องค้นหาไว้ให้พิมพ์ใหม่ตรงจุด
+        if (!totalHits) {
+          root.innerHTML = head +
+            '<div class="card empty"><div class="ico">🔍</div>' +
+            '<h2 style="font-family:var(--font-serif)">ไม่พบผลลัพธ์สำหรับ “' + esc(q) + '”</h2>' +
+            '<p>ลองใช้คำที่สั้นลง หรือเลือกจากหมวดหมู่ด้านล่าง</p>' + suggestHtml() + '</div>';
+          var b1 = document.querySelector('[data-cart-badge]'); if (b1) b1.textContent = S.cartCount();
+          return;
+        }
+
+        var list = currentList();
+        var prodSection = allMatches.length
+          ? '<div class="sr-secline">🛍️ สินค้า</div>' + toolbarHtml(list.length) +
+            (list.length ? P.productGrid(list) : '<div class="card empty" style="padding:32px"><p>ไม่พบสินค้าตามตัวกรองที่เลือก</p></div>')
+          : '';
+
+        root.innerHTML = head + storesHtml() + prodSection;
+        var b = document.querySelector('[data-cart-badge]'); if (b) b.textContent = S.cartCount();
+      }
+
+      root.addEventListener('click', function (e) {
+        var cat = e.target.closest('[data-cat]');
+        if (cat) { curCat = cat.dataset.cat; render(); return; }
+        if (e.target.closest('[data-stock]')) { inStockOnly = !inStockOnly; render(); return; }
+      });
+      root.addEventListener('change', function (e) {
+        var s = e.target.closest('[data-sort]');
+        if (s) { curSort = s.value; render(); }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

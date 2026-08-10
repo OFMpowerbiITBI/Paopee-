@@ -1,0 +1,23 @@
+﻿id,name,category_id
+sc_sofa2,โซฟา 2 ที่นั่ง,c_sofa
+sc_sofa3,โซฟา 3 ที่นั่ง,c_sofa
+sc_sofabed,โซฟาเบด,c_sofa
+sc_armchair,อาร์มแชร์,c_sofa
+sc_bed_single,เตียงเดี่ยว,c_bed
+sc_bed_double,เตียงคู่,c_bed
+sc_mattress,ที่นอน,c_bed
+sc_coffee,โต๊ะกาแฟ,c_table
+sc_dining_table,โต๊ะทานข้าว,c_table
+sc_desk,โต๊ะทำงาน,c_table
+sc_dining_chair,เก้าอี้ทานข้าว,c_chair
+sc_office_chair,เก้าอี้ทำงาน,c_chair
+sc_stool,สตูล,c_chair
+sc_wardrobe,ตู้เสื้อผ้า,c_storage
+sc_bookshelf,ชั้นวางหนังสือ,c_storage
+sc_drawer,ตู้ลิ้นชัก,c_storage
+sc_floor_lamp,โคมไฟตั้งพื้น,c_light
+sc_table_lamp,โคมไฟตั้งโต๊ะ,c_light
+sc_ceiling_lamp,โคมไฟเพดาน,c_light
+sc_rug,พรม,c_decor
+sc_cushion,หมอนอิง,c_decor
+sc_mirror,กระจก,c_decor

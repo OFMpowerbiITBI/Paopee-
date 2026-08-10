@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>คำสั่งซื้อของฉัน — Paopee</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    .ord-head{padding-top:var(--space-7)}
+    .ord-filters{display:flex;gap:var(--space-3);flex-wrap:wrap;margin:var(--space-5) 0 var(--space-6)}
+    .ord-list{display:flex;flex-direction:column;gap:var(--space-5);padding-bottom:var(--space-9)}
+    .ord{padding:0;overflow:hidden}
+    .ord-top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-4) var(--space-5);border-bottom:1px solid var(--c-border);background:var(--c-surface-2)}
+    .ord-top .oid{font-family:ui-monospace,monospace;font-weight:600;font-size:14px}
+    .ord-top .date{color:var(--c-ink-3);font-size:13px;margin-left:var(--space-3)}
+    .ord-seller{padding:var(--space-4) var(--space-5)}
+    .ord-seller + .ord-seller{border-top:1px solid var(--c-border)}
+    .ord-seller .shop{font-weight:600;font-size:14px;margin-bottom:var(--space-3)}
+    .ord-seller .shop a{color:var(--c-ink)}
+    .oitem{display:grid;grid-template-columns:56px 1fr auto;gap:var(--space-3);align-items:center;padding:var(--space-2) 0}
+    .oitem .thumb{width:56px;height:56px;border-radius:var(--radius-sm);overflow:hidden;background:var(--c-surface-2)}
+    .oitem .thumb img{width:100%;height:100%;object-fit:cover}
+    .oitem .nm{font-size:14px;line-height:1.4}
+    .oitem .qv{color:var(--c-ink-3);font-size:12px}
+    .oitem .amt{font-weight:600;text-align:right;white-space:nowrap}
+    .ord-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);padding:var(--space-4) var(--space-5);border-top:1px solid var(--c-border);flex-wrap:wrap}
+    .ord-foot .tot{font-size:14px;color:var(--c-ink-2)}
+    .ord-foot .tot b{color:var(--c-primary);font-size:20px;margin-left:8px}
+    .ord-foot .acts{display:flex;gap:var(--space-3);flex-wrap:wrap}
+  </style>
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="container">
+    <div class="ord-head"><h1>คำสั่งซื้อของฉัน</h1></div>
+    <div id="orders"></div>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      var P = window.Paopee, S = P.state, D = window.PaopeeData;
+      var esc = P.escapeHtml, fmt = P.fmtBaht;
+      var root = document.getElementById('orders');
+
+      /* ---- login gate ---- */
+      if (!S.isLoggedIn()) { location.replace('login.html?next=orders.html'); return; }
+      var user = S.getUser();
+
+      var STATUSES = ['ทั้งหมด', 'รอชำระ', 'กำลังจัดส่ง', 'สำเร็จ'];
+      var badgeClass = { 'สำเร็จ': 'badge-success', 'กำลังจัดส่ง': 'badge-soft', 'รอชำระ': 'badge-gold' };
+      var curFilter = P.qs('status') || 'ทั้งหมด';
+
+      function fmtDate(iso) {
+        if (!iso) return '-';
+        var d = new Date(iso); if (isNaN(d.getTime())) return esc(iso);
+        var p = function (n) { return (n < 10 ? '0' : '') + n; };
+        return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+      }
+      function itemsOf(order) {
+        if (order.items && order.items.length) return order.items;
+        return (D.order_items || []).filter(function (oi) { return oi.orderId === order.id; });
+      }
+      function imgOf(pr) { if (!pr) return { src: '', fb: '' }; var r = P.data.photoUrl(pr), s = P.data.primaryImage(pr); return { src: r || s, fb: s }; }
+      function badge() { var b = document.querySelector('[data-cart-badge]'); if (b) b.textContent = S.cartCount(); }
+
+      function render() {
+        var orders = S.getOrders()
+          .filter(function (o) { return o.userId === user.id; })
+          .slice().sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); });
+
+        var counts = { 'ทั้งหมด': orders.length };
+        orders.forEach(function (o) { counts[o.status] = (counts[o.status] || 0) + 1; });
+
+        var chips = '<div class="ord-filters">' + STATUSES.map(function (s) {
+          return '<button class="chip' + (s === curFilter ? ' is-active' : '') + '" data-filter="' + esc(s) + '">' +
+            esc(s) + ' (' + (counts[s] || 0) + ')</button>';
+        }).join('') + '</div>';
+
+        var shown = curFilter === 'ทั้งหมด' ? orders : orders.filter(function (o) { return o.status === curFilter; });
+
+        var body;
+        if (!shown.length) {
+          body = '<div class="card empty">' +
+            '<div class="ico">📦</div>' +
+            '<h2 style="font-family:var(--font-serif)">' + (orders.length ? 'ไม่มีคำสั่งซื้อในสถานะนี้' : 'ยังไม่มีคำสั่งซื้อ') + '</h2>' +
+            '<p>' + (orders.length ? 'ลองเลือกดูสถานะอื่น' : 'เริ่มช้อปเฟอร์นิเจอร์ชิ้นโปรดของคุณได้เลย') + '</p>' +
+            (orders.length ? '' : '<p style="margin-top:20px"><a class="btn btn-primary" href="index.html">เลือกซื้อสินค้า</a></p>') +
+            '</div>';
+        } else {
+          body = '<div class="ord-list">' + shown.map(orderCard).join('') + '</div>';
+        }
+        root.innerHTML = chips + body;
+        badge();
+      }
+
+      function orderCard(o) {
+        var items = itemsOf(o);
+        // group by seller
+        var groups = [], map = {};
+        items.forEach(function (it) {
+          var sid = it.sellerId || 'x';
+          if (!map[sid]) { map[sid] = { sid: sid, seller: P.data.sellerById(sid), items: [] }; groups.push(map[sid]); }
+          map[sid].items.push(it);
+        });
+
+        var sellersHtml = groups.map(function (g) {
+          var rows = g.items.map(function (it) {
+            var pr = P.data.productById(it.productId);
+            var im = imgOf(pr);
+            var thumb = im.src
+              ? '<a class="thumb" href="product.html?id=' + it.productId + '"><img src="' + im.src + '" alt="" onerror="this.onerror=null;this.src=\'' + im.fb + '\'"></a>'
+              : '<span class="thumb"></span>';
+            return '<div class="oitem">' + thumb +
+              '<div><div class="nm">' + esc(it.productNameSnapshot || (pr ? pr.name : 'สินค้า')) + '</div>' +
+              '<div class="qv">จำนวน ' + it.qty + '</div></div>' +
+              '<div class="amt">' + fmt(it.priceSnapshot * it.qty) + '</div></div>';
+          }).join('');
+          return '<div class="ord-seller"><div class="shop">🏬 <a href="seller.html?id=' + g.sid + '">' +
+            esc(g.seller ? g.seller.name : 'ร้านค้า') + '</a></div>' + rows + '</div>';
+        }).join('');
+
+        var canPay = o.status === 'รอชำระ';
+        var canReview = o.status === 'สำเร็จ';
+        var acts =
+          '<a class="btn btn-outline btn-sm" href="receipt.html?id=' + esc(o.id) + '">🧾 ใบเสร็จ</a>' +
+          (canReview ? '<a class="btn btn-outline btn-sm" href="review.html?order=' + esc(o.id) + '">⭐ ให้คะแนน</a>' : '') +
+          (canPay ? '<button class="btn btn-primary btn-sm" data-pay="' + esc(o.id) + '">ชำระเงิน</button>' : '');
+
+        return '<div class="card ord">' +
+          '<div class="ord-top"><div><span class="oid">' + esc(o.id) + '</span><span class="date">' + fmtDate(o.createdAt) + '</span></div>' +
+          '<span class="badge ' + (badgeClass[o.status] || 'badge-soft') + '">' + esc(o.status) + '</span></div>' +
+          sellersHtml +
+          '<div class="ord-foot"><div class="tot">ยอดรวมทั้งสิ้น<b>' + fmt(o.totalAmount) + '</b></div>' +
+          '<div class="acts">' + acts + '</div></div>' +
+          '</div>';
+      }
+
+      /* ---- events ---- */
+      root.addEventListener('click', function (e) {
+        var chip = e.target.closest('[data-filter]');
+        if (chip) { curFilter = chip.dataset.filter; render(); window.scrollTo(0, 0); return; }
+        var pay = e.target.closest('[data-pay]');
+        if (pay) {
+          if (!confirm('จำลองการชำระเงินสำหรับคำสั่งซื้อ ' + pay.dataset.pay + ' ?')) return;
+          var orders = S.getOrders();
+          var o = orders.find(function (x) { return x.id === pay.dataset.pay; });
+          if (o) { o.status = 'กำลังจัดส่ง'; o.paymentMethod = 'โอนผ่านธนาคาร (ชำระแล้ว)'; S.setOrders(orders); }
+          render();
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

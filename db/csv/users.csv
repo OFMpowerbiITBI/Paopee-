@@ -1,0 +1,6 @@
+﻿id,email,password,name,phone,avatar
+u1,demo@paopee.com,123456,ผู้ใช้ทดลอง,0812345678,
+u2,pim@example.com,123456,พิมพ์ชนก,0899990000,
+u3,u3@example.com,,ธนกร,,
+u4,u4@example.com,,Aomsin,,
+u5,u5@example.com,,วีรภัทร,,
