@@ -50,6 +50,7 @@
   <script src="data.js"></script>
   <script src="storage.js"></script>
   <script src="app.js"></script>
+  <script src="search-synonyms.js"></script>
   <script>
     (function () {
       var P = window.Paopee, S = P.state, D = window.PaopeeData;
@@ -62,22 +63,26 @@
       var curSort = 'rec';
       var inStockOnly = false;
 
-      function has(s) { return String(s || '').toLowerCase().indexOf(ql) >= 0; }
+      // จับคู่แบบเข้าใจคำพ้อง + แยกคำค้นทีละคำ (ดู search-synonyms.js)
+      // มี fallback เป็นการจับตัวอักษรตรง ๆ เผื่อไฟล์ synonym ไม่ได้ถูกโหลด
+      var matchQuery = (P.search && P.search.matchQuery) ||
+        function (query, parts) { return String(parts.join(' ')).toLowerCase().indexOf(ql) >= 0; };
+      var PKW = (P.search && P.search.productKeywords) || {};
 
-      /* ---- จับคู่สินค้า: ชื่อสินค้า / หมวด / หมวดย่อย / ชื่อร้าน ---- */
+      /* ---- จับคู่สินค้า: ชื่อสินค้า / หมวด / หมวดย่อย / ชื่อร้าน / คำพ้อง ---- */
       function matchedProducts() {
         if (!ql) return [];
         return (D.products || []).filter(function (p) {
-          if (has(p.name)) return true;
-          var c = P.data.categoryById(p.categoryId); if (c && has(c.name)) return true;
-          var sc = (D.subcategories || []).find(function (s) { return s.id === p.subcategoryId; }); if (sc && has(sc.name)) return true;
-          var sl = P.data.sellerById(p.sellerId); if (sl && has(sl.name)) return true;
-          return false;
+          var c = P.data.categoryById(p.categoryId);
+          var sc = (D.subcategories || []).find(function (s) { return s.id === p.subcategoryId; });
+          var sl = P.data.sellerById(p.sellerId);
+          var parts = [p.name, c && c.name, sc && sc.name, sl && sl.name].concat(PKW[p.id] || []);
+          return matchQuery(q, parts);
         });
       }
       function matchedStores() {
         if (!ql) return [];
-        return (D.sellers || []).filter(function (s) { return has(s.name) || has(s.description); });
+        return (D.sellers || []).filter(function (s) { return matchQuery(q, [s.name, s.description]); });
       }
 
       var allMatches = matchedProducts();

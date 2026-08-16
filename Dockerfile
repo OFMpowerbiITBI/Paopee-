@@ -40,6 +40,7 @@ server {
     # ไลบรารีตรึงเวอร์ชันแล้ว cache ยาวได้
     location /vendor/ { expires 1y; add_header Cache-Control "public, immutable"; }
     location /images/ { expires 30d; add_header Cache-Control "public"; }
+    location /models/ { expires 30d; add_header Cache-Control "public"; }
 
     # ไฟล์ข้อมูลสินค้าเปลี่ยนทุกครั้งที่แก้ราคาหรือขนาด
     # ถ้า cache ไว้นาน แก้แล้วลูกค้าจะไม่เห็น

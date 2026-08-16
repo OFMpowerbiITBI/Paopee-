@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ลองวางในห้องจริงด้วย AR — Paopee</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  .ar-wrap{padding:var(--space-6) 0 var(--space-9)}
+  .ar-top h1{font-size:26px;margin:0 0 6px}
+  .ar-top p{color:var(--c-ink-2);font-size:14px;line-height:1.6;margin:0 0 var(--space-5)}
+  .ar-req{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:var(--space-5)}
+
+  .ar-status{padding:var(--space-4);margin-bottom:var(--space-5);display:flex;gap:12px;align-items:flex-start}
+  .ar-status .ico{font-size:22px;line-height:1}
+  .ar-status h3{margin:0 0 4px;font-size:14px}
+  .ar-status p{margin:0;color:var(--c-ink-2);font-size:13px;line-height:1.6}
+
+  .ar-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:var(--space-3);margin-bottom:var(--space-5)}
+  .ar-pick{position:relative;text-align:left;padding:0;border:1.5px solid var(--c-border);border-radius:var(--radius-md);
+    background:var(--c-surface);cursor:pointer;overflow:hidden;font:inherit}
+  .ar-pick.is-active{border-color:var(--c-primary);box-shadow:0 0 0 2px var(--c-primary-soft, rgba(27,42,74,.15))}
+  .ar-pick .th{aspect-ratio:4/3;background:var(--c-surface-2)}
+  .ar-pick .th img{width:100%;height:100%;object-fit:cover}
+  .ar-pick .cap{padding:8px 10px}
+  .ar-pick .nm{font-size:12px;line-height:1.35;color:var(--c-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .ar-pick .pr{font-size:11px;color:var(--c-ink-3);margin-top:2px}
+  .ar-pick .ck{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:999px;background:rgba(10,12,15,.55);
+    color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center}
+  .ar-pick.is-active .ck{background:var(--c-primary)}
+
+  .ar-enter-row{display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap}
+  .ar-enter-row .btn{padding:14px 28px;font-size:15px}
+  .ar-enter-note{font-size:12px;color:var(--c-ink-3)}
+
+  /* ---- full-screen AR canvas (hidden until session starts) ---- */
+  #cv{display:none;position:fixed;inset:0;width:100%;height:100%;background:#000;touch-action:none;z-index:40}
+
+  /* ---- WebXR DOM overlay ----
+     ต้องไม่ display:none ตั้งแต่แรก เพราะสเปกกำหนดให้ element ที่ผูกกับ domOverlay.root
+     ต้อง "อยู่ในหน้า" อยู่แล้วตอนขอ session ใช้ opacity/pointer-events แทนเพื่อซ่อนก่อนเข้า AR */
+  .ar-overlay{position:fixed;inset:0;z-index:50;opacity:0;pointer-events:none;transition:opacity .15s}
+  .ar-overlay.live{opacity:1;pointer-events:auto}
+  .ar-top-bar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent)}
+  .ar-count{color:#fff;font-size:13px;font-weight:600;background:rgba(0,0,0,.35);padding:6px 12px;border-radius:999px}
+  .ar-x{width:36px;height:36px;border:0;border-radius:999px;background:rgba(0,0,0,.5);color:#fff;font-size:16px;cursor:pointer}
+  .ar-hint{position:absolute;top:64px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;
+    background:rgba(0,0,0,.5);padding:8px 16px;border-radius:999px;white-space:nowrap;transition:opacity .3s}
+  .ar-hint.hide{opacity:0}
+  .ar-bottom-bar{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 12px);
+    background:linear-gradient(0deg,rgba(0,0,0,.6),transparent)}
+  .ar-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;-webkit-overflow-scrolling:touch}
+  .ar-chip{flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:6px 12px 6px 6px;border-radius:999px;
+    background:rgba(255,255,255,.14);border:1.5px solid transparent;color:#fff;font-size:12px;cursor:pointer}
+  .ar-chip img{width:26px;height:26px;border-radius:999px;object-fit:cover;background:#fff}
+  .ar-chip.is-active{background:#fff;color:var(--c-ink);border-color:#fff}
+  .ar-actions{display:flex;gap:8px}
+  .ar-btn{flex:1;padding:11px 8px;border-radius:var(--radius-md);border:0;background:rgba(255,255,255,.16);
+    color:#fff;font-size:12.5px;font-weight:600;cursor:pointer}
+  .ar-btn:disabled{opacity:.4}
+  .ar-btn.danger{background:rgba(180,67,58,.85)}
+
+  @media (max-width:640px){.ar-pick-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}}
+</style>
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="container">
+    <div class="ar-wrap" id="landing">
+      <div class="ar-top">
+        <h1>🥽 ลองวางในห้องจริงด้วย AR</h1>
+        <p>เปิดกล้อง แล้ววางโมเดล 3 มิติของสินค้าลงบนพื้นห้องจริง เพื่อดูขนาดคร่าว ๆ ก่อนตัดสินใจซื้อ
+          — ใช้ขนาดจริงของสินค้าที่จำลองไว้ในหน้า <a href="roomsim3d.html">จำลองห้อง 3 มิติ</a></p>
+        <div class="ar-req">
+          <span class="badge badge-soft">ต้องใช้ Chrome/Edge บน Android</span>
+          <span class="badge badge-soft">รองรับ ARCore</span>
+          <span class="badge badge-soft">ต้องเปิดผ่าน HTTPS</span>
+          <span class="badge badge-danger">ยังไม่รองรับ iPhone/Safari</span>
+        </div>
+      </div>
+
+      <div class="card ar-status" id="statusCard">
+        <div class="ico">⏳</div>
+        <div><h3>กำลังตรวจสอบว่าอุปกรณ์นี้รองรับ AR หรือไม่…</h3>
+          <p>ต้องเปิดหน้านี้ผ่าน HTTPS (หรือ localhost) ด้วยเบราว์เซอร์ที่รองรับ WebXR</p></div>
+      </div>
+
+      <h3 style="font-size:15px;margin:0 0 var(--space-3)">เลือกสินค้าที่จะนำไปวาง</h3>
+      <div class="ar-pick-grid" id="pickGrid"></div>
+
+      <div class="ar-enter-row">
+        <button class="btn btn-primary" id="btnEnter" disabled>เข้าสู่โหมด AR</button>
+        <span class="ar-enter-note" id="enterNote">เลือกสินค้าอย่างน้อย 1 ชิ้นก่อน</span>
+      </div>
+      <p class="s3-note" style="margin-top:var(--space-4);font-size:12px;color:var(--c-ink-3);line-height:1.7">
+        🧊 บางชิ้นแสดงเป็นโมเดล 3 มิติจริงที่แปลงจากรูปสินค้า (สร้างล่วงหน้าไว้บางส่วน) ชิ้นที่ยังไม่มีโมเดลจะขึ้นเป็นป้ายภาพสินค้าแทน — เดินรอบดูได้ทั้งคู่<br>
+        📦 ถ้าโมเดลบางชิ้นดูเพี้ยน กดปุ่ม “กล่องขนาด” ในโหมด AR เพื่อสลับให้แสดงเป็นกล่องตามสัดส่วนจริงแทน (กดซ้ำเพื่อกลับเป็นโมเดล)<br>
+        ⚠️ ขนาดสินค้าที่ใช้จำลองยังเป็นค่าประมาณ ยังไม่ได้ยืนยันกับผู้ขาย ใช้เพื่อกะระยะคร่าว ๆ เท่านั้น<br>
+        📷 ความชัด/โฟกัสของภาพกล้องเป็นของฮาร์ดแวร์มือถือ หน้านี้ควบคุมไม่ได้ ถ้าเบลอให้ลองอยู่ในที่แสงสว่างพอ ส่องพื้นที่มีลวดลาย (ไม่ใช่พื้นเรียบมันวาว) และถือมือถือนิ่ง ๆ สักครู่ให้กล้องโฟกัสก่อน<br>
+        👆 วางแล้วอยากย้าย: แตะที่ตัวสินค้าที่วางไว้เพื่อ "หยิบ" แล้วแตะที่ใหม่อีกครั้งเพื่อ "วางลง"
+      </p>
+    </div>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <canvas id="cv"></canvas>
+
+  <div class="ar-overlay" id="arOverlay">
+    <div class="ar-top-bar">
+      <span class="ar-count" id="arCount">0 ชิ้น</span>
+      <button class="ar-x" id="arExit" aria-label="ออกจาก AR">✕</button>
+    </div>
+    <div class="ar-hint" id="arHint">แตะที่พื้นเพื่อวาง • แตะของที่วางแล้วเพื่อย้าย</div>
+    <div class="ar-bottom-bar">
+      <div class="ar-chips" id="arChips"></div>
+      <div class="ar-actions">
+        <button class="ar-btn" id="arMode">📦 กล่องขนาด</button>
+        <button class="ar-btn" id="arUndo" disabled>↩ ลบล่าสุด</button>
+        <button class="ar-btn" id="arRotate" disabled>⟳ หมุน</button>
+        <button class="ar-btn danger" id="arClear" disabled>🗑 ล้าง</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/GLTFLoader.js"></script>
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+  <script src="product-dimensions.js"></script>
+  <script src="furniture-shapes.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    var P = window.Paopee, D = window.PaopeeData;
+    var esc = P.escapeHtml, fmt = P.fmtBaht;
+    var DIMS = window.Paopee.dimensions;
+    var SHAPES = window.Paopee.shapes;
+    var PRODUCTS = (D && D.products) || [];
+
+    var statusCard = document.getElementById('statusCard');
+    var pickGrid = document.getElementById('pickGrid');
+    var btnEnter = document.getElementById('btnEnter');
+    var enterNote = document.getElementById('enterNote');
+    var landing = document.getElementById('landing');
+    var canvas = document.getElementById('cv');
+    var overlayEl = document.getElementById('arOverlay');
+
+    function imgOf(pr) { var r = P.data.photoUrl(pr), s = P.data.primaryImage(pr); return { src: r || s, fb: s, hasReal: !!r }; }
+
+    function setStatus(ico, title, detail, ok) {
+      statusCard.innerHTML = '<div class="ico">' + ico + '</div><div><h3>' + title + '</h3><p>' + detail + '</p></div>';
+      statusCard.style.borderLeft = ok ? '3px solid var(--c-success)' : '3px solid var(--c-danger)';
+    }
+
+    /* ---------------- เลือกสินค้าก่อนเข้า AR ---------------- */
+
+    var qs = new URLSearchParams(location.search);
+    var preselect = (qs.get('add') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    var selected = {}; // productId -> true
+
+    function renderPickGrid() {
+      pickGrid.innerHTML = PRODUCTS.map(function (p) {
+        var im = imgOf(p);
+        var onerr = im.hasReal ? ' onerror="this.onerror=null;this.src=\'' + im.fb + '\'"' : '';
+        var active = !!selected[p.id];
+        return '<button type="button" class="ar-pick' + (active ? ' is-active' : '') + '" data-pick="' + p.id + '">' +
+          '<span class="ck">' + (active ? '✓' : '+') + '</span>' +
+          '<span class="th"><img src="' + im.src + '" alt=""' + onerr + '></span>' +
+          '<span class="cap"><span class="nm">' + esc(p.name) + '</span><span class="pr">' + fmt(p.basePrice) + '</span></span>' +
+          '</button>';
+      }).join('');
+    }
+    function syncEnterState() {
+      var n = Object.keys(selected).filter(function (k) { return selected[k]; }).length;
+      btnEnter.disabled = !n || arStatus !== 'ok';
+      enterNote.textContent = !n ? 'เลือกสินค้าอย่างน้อย 1 ชิ้นก่อน' : (n + ' ชิ้นพร้อมวางใน AR');
+    }
+    pickGrid.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pick]'); if (!b) return;
+      var id = b.dataset.pick;
+      selected[id] = !selected[id];
+      renderPickGrid(); syncEnterState();
+    });
+
+    if (preselect.length) {
+      preselect.forEach(function (id) { if (PRODUCTS.some(function (p) { return p.id === id; })) selected[id] = true; });
+    }
+    renderPickGrid();
+
+    /* ---------------- ตรวจว่าอุปกรณ์รองรับ WebXR AR ไหม ---------------- */
+
+    var arStatus = 'checking';
+
+    function checkSupport() {
+      var secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+      if (!secure) {
+        arStatus = 'insecure';
+        setStatus('🔒', 'ต้องเปิดผ่าน HTTPS', 'WebXR ใช้กล้องได้เฉพาะบนหน้าที่ปลอดภัย (HTTPS) หรือ localhost เท่านั้น', false);
+        syncEnterState();
+        return;
+      }
+      if (!navigator.xr || !navigator.xr.isSessionSupported) {
+        arStatus = 'unsupported';
+        setStatus('🚫', 'เบราว์เซอร์นี้ไม่รองรับ WebXR', 'ลองเปิดด้วย Chrome หรือ Edge เวอร์ชันล่าสุดบนมือถือ Android ที่รองรับ ARCore', false);
+        syncEnterState();
+        return;
+      }
+      navigator.xr.isSessionSupported('immersive-ar').then(function (ok) {
+        if (ok) {
+          arStatus = 'ok';
+          setStatus('✅', 'อุปกรณ์นี้พร้อมใช้ AR', 'เลือกสินค้าด้านล่าง แล้วกด "เข้าสู่โหมด AR" เพื่อเปิดกล้อง', true);
+        } else {
+          arStatus = 'unsupported';
+          setStatus('🚫', 'อุปกรณ์นี้ไม่รองรับ AR', 'ต้องเป็นมือถือ Android ที่รองรับ ARCore และเปิดด้วย Chrome หรือ Edge', false);
+        }
+        syncEnterState();
+      }).catch(function () {
+        arStatus = 'unsupported';
+        setStatus('🚫', 'ตรวจสอบ AR ไม่สำเร็จ', 'เบราว์เซอร์นี้อาจไม่รองรับ WebXR AR', false);
+        syncEnterState();
+      });
+    }
+    if (typeof THREE === 'undefined') {
+      setStatus('⚠️', 'โหลดไลบรารี 3 มิติไม่สำเร็จ', 'ไม่พบไฟล์ vendor/three.min.js ให้ตรวจว่าโฟลเดอร์ vendor อยู่ข้าง ๆ ไฟล์นี้', false);
+    } else {
+      checkSupport();
+    }
+
+    /* ---------------- Three.js + WebXR hit-test ---------------- */
+
+    var css = getComputedStyle(document.documentElement);
+    var tone = function (n, fb) { return (css.getPropertyValue(n) || '').trim() || fb; };
+    var C_PRIMARY = tone('--c-primary', '#1B2A4A');
+
+    function mixHex(hex, target, amt) {
+      var a = parseInt(hex.replace('#', ''), 16), b = parseInt(target.replace('#', ''), 16);
+      var out = [16, 8, 0].map(function (sh) {
+        var ca = (a >> sh) & 255, cb = (b >> sh) & 255;
+        return Math.round(ca + (cb - ca) * amt);
+      });
+      return (out[0] << 16) | (out[1] << 8) | out[2];
+    }
+    function toneColor(t, base) {
+      if (t === 'dark') return mixHex(base, '#2E2C28', 0.62);
+      if (t === 'light') return mixHex(base, '#FFFFFF', 0.3);
+      if (t === 'glass') return 0xc7d3d6;
+      return parseInt(base.replace('#', ''), 16);
+    }
+
+    var renderer = null, scene, camera, reticle, controller;
+    var itemsGroup;
+    var hitTestSource = null, hitTestSourceRequested = false;
+    var placed = []; // { group, product }
+    var activeIndex = 0;
+    var loadoutProducts = [];
+    var useBoxOnly = false; // true = แสดงทุกชิ้นเป็นกล่องขนาดจริงแทนโมเดล (ปุ่มสลับใน AR สำหรับชิ้นที่โมเดลเพี้ยน)
+
+    function initThree() {
+      if (renderer) return;
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setClearColor(0x000000, 0);
+      renderer.xr.enabled = true;
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 20);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+      var dir = new THREE.DirectionalLight(0xffffff, 0.6);
+      dir.position.set(1, 3, 1);
+      scene.add(dir);
+
+      itemsGroup = new THREE.Group();
+      scene.add(itemsGroup);
+
+      var reticleGeo = new THREE.RingGeometry(0.07, 0.09, 32).rotateX(-Math.PI / 2);
+      var reticleMat = new THREE.MeshBasicMaterial({ color: parseInt(C_PRIMARY.replace('#', ''), 16) });
+      reticle = new THREE.Mesh(reticleGeo, reticleMat);
+      reticle.matrixAutoUpdate = false;
+      reticle.visible = false;
+      scene.add(reticle);
+
+      // controller(0) คือแหล่งกำเนิด event 'select' — บนมือถือ AR แบบ handheld
+      // นี่คือการแตะหน้าจอ ไม่ใช่ตัวคอนโทรลเลอร์จริง
+      controller = renderer.xr.getController(0);
+      controller.addEventListener('select', onSelect);
+      scene.add(controller);
+
+      window.addEventListener('resize', function () {
+        if (!renderer) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    /** โมเดลกล่อง/ทรงกระบอกแบบเดิม — ใช้เป็นตัวสำรองเมื่อโหลดรูปสินค้าจริงไม่ได้ (ออฟไลน์/ลิงก์เสีย) */
+    function buildBoxModel(dims) {
+      var g = new THREE.Group();
+      SHAPES.partsFor(dims).forEach(function (p) {
+        var mat = new THREE.MeshStandardMaterial({
+          color: toneColor(p.tone, dims.color),
+          roughness: p.tone === 'glass' ? 0.2 : 0.8,
+          metalness: p.tone === 'dark' ? 0.15 : 0.02,
+          transparent: p.tone === 'glass',
+          opacity: p.tone === 'glass' ? 0.6 : 1,
+        });
+        var mesh;
+        if (p.kind === 'cyl') {
+          mesh = new THREE.Mesh(new THREE.CylinderGeometry(p.radius, p.radius, p.height, 20), mat);
+          if (p.axis === 'z') mesh.rotation.x = Math.PI / 2;
+        } else {
+          mesh = new THREE.Mesh(new THREE.BoxGeometry(p.size[0], p.size[1], p.size[2]), mat);
+          mesh.rotation.y = p.rotY || 0;
+        }
+        mesh.position.set(p.pos[0], p.pos[1], p.pos[2]);
+        g.add(mesh);
+      });
+      return g;
+    }
+    function disposeGroup(g) {
+      // ไม่ dispose material.map ของป้ายภาพ เพราะ texture รูปสินค้าถูกแคชใช้ร่วมกันข้ามชิ้นที่วางซ้ำ
+      // และไม่แตะ node ที่ตีตรา sharedAssets (มาจาก .clone() ของโมเดล .glb ที่แคชไว้ — geometry/material
+      // อ้างร่วมกับสำเนาอื่นที่ยังอยู่ในฉาก ถ้า dispose ตรงนี้จะไปทำสำเนาอื่นพังด้วย)
+      g.traverse(function (o) {
+        if (o.userData.sharedAssets) return;
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { m.dispose(); });
+      });
+    }
+
+    /* ---------------- โมเดล 3 มิติจริงจาก AI (ถ้ามีไฟล์ web/models/<id>.glb) ---------------- */
+    /* สร้างล่วงหน้าแบบ batch ด้วย tools/make-ar-models.py — ไม่มีก็ตกไปใช้ป้ายภาพ/กล่องแทนอัตโนมัติ */
+
+    var gltfLoader = (typeof THREE !== 'undefined' && THREE.GLTFLoader) ? new THREE.GLTFLoader() : null;
+    var modelTemplateCache = {}; // productId -> Promise<THREE.Group> (แม่แบบ ไม่เอาเข้าฉากตรง ๆ)
+
+    /** โหลดโมเดลจริงครั้งเดียวต่อสินค้า ปรับขนาด/จุดกำเนิดให้ตรงกับ dims จริง แล้ว clone แจกทุกครั้งที่วาง
+     *  ต้อง clone เพราะ Object3D มีพ่อได้ตัวเดียว ใช้แม่แบบตัวเดียวกันซ้ำจะหลุดจากที่วางไว้ก่อนหน้าทันที */
+    function loadGlbModel(product, dims) {
+      if (!gltfLoader) return Promise.reject(new Error('no GLTFLoader'));
+      if (!modelTemplateCache[product.id]) {
+        modelTemplateCache[product.id] = new Promise(function (resolve, reject) {
+          gltfLoader.load('models/' + product.id + '.glb', function (gltf) {
+            var obj = gltf.scene;
+            // โมเดลจาก TripoSR ไม่มี material มาด้วย มีแต่สี vertex color — glTF เลยตกไปใช้
+            // "default material" ตามสเปก ซึ่งเป็น metalness:1, roughness:1 (โลหะเงาเต็มที่)
+            // โลหะแบบนี้ไม่มีสี diffuse ของตัวเอง อาศัยแสงสะท้อนจาก environment map ล้วน ๆ
+            // ฉากนี้ไม่มี environment map เลยเห็นเป็นสีดำทึบ ทั้งที่ข้อมูลสี vertex color มีจริง
+            // แก้โดยบังคับ metalness ต่ำให้ทุก mesh กลายเป็นพื้นผิวด้าน ๆ ที่กินแสง ambient/directional ได้ตรง ๆ
+            obj.traverse(function (o) {
+              if (!o.isMesh) return;
+              // โมเดลจาก TripoSR ไม่มี NORMAL ติดมา three เลยเรนเดอร์แบบ flat ทั้งชิ้น เห็นเป็นเหลี่ยมกระด้าง
+              // (ส่วนหนึ่งของอาการ "เพี้ยน") — คำนวณ normal จาก geometry ให้เอง แสงจะไล่นุ่มขึ้น
+              if (o.geometry && !o.geometry.getAttribute('normal')) o.geometry.computeVertexNormals();
+              if (!o.material) return;
+              var mats = Array.isArray(o.material) ? o.material : [o.material];
+              mats.forEach(function (m) {
+                if ('metalness' in m) m.metalness = 0;
+                if ('roughness' in m) m.roughness = 0.85;
+              });
+            });
+            var box = new THREE.Box3().setFromObject(obj);
+            var size = new THREE.Vector3(); box.getSize(size);
+            if (size.x < 1e-4 || size.y < 1e-4 || size.z < 1e-4) { reject(new Error('empty model')); return; }
+            var center = new THREE.Vector3(); box.getCenter(center);
+            // จัดให้ฐานแตะ y=0 กึ่งกลาง x/z=0 ก่อนสเกล (สเกลไม่สม่ำเสมอ 3 แกนที่ wrapper ทำให้ยังอยู่กึ่งกลางถูกต้อง)
+            obj.position.set(-center.x, -box.min.y, -center.z);
+            var wrap = new THREE.Group();
+            wrap.add(obj);
+            wrap.scale.set(dims.size.w / size.x, dims.size.h / size.y, dims.size.d / size.z);
+            resolve(wrap);
+          }, undefined, function () { reject(new Error('glb load failed')); });
+        });
+      }
+      return modelTemplateCache[product.id].then(function (template) {
+        var copy = template.clone(true);
+        copy.traverse(function (o) { o.userData.sharedAssets = true; });
+        return copy;
+      });
+    }
+
+    /* ---------------- ป้ายภาพสินค้าจริง (ตัวสำรองเมื่อยังไม่มีโมเดล .glb ให้ดูออกว่าเป็นสินค้าอะไร) ---------------- */
+
+    var textureLoader = new THREE.TextureLoader();
+    textureLoader.setCrossOrigin('anonymous');
+    var textureCache = {}; // productId -> Promise<{texture, aspect}>
+
+    function clampAspect(w, h) { return Math.max(0.4, Math.min(2.2, w / h)); }
+
+    /** ขอรูปสินค้าความละเอียดสูงเฉพาะตอนใช้ใน AR เพราะขยายเป็นป้ายภาพขนาดจริง — 600x450 เดิมพอแค่ thumbnail เล็ก ๆ */
+    function loadProductTexture(product, dims) {
+      if (textureCache[product.id]) return textureCache[product.id];
+      var aspect = clampAspect(dims.size.w, dims.size.h);
+      var reqW = 1400, reqH = Math.round(reqW / aspect);
+      if (reqH > 1400) { reqH = 1400; reqW = Math.round(reqH * aspect); }
+      var url = P.data.photoUrl(product, { w: reqW, h: reqH, q: 85 }) || P.data.renderUrl(product);
+      textureCache[product.id] = new Promise(function (resolve, reject) {
+        if (!url) { reject(new Error('no photo')); return; }
+        textureLoader.load(url, function (tex) { resolve({ texture: tex, aspect: aspect }); },
+          undefined, function () { reject(new Error('load failed')); });
+      });
+      return textureCache[product.id];
+    }
+    function buildBillboard(dims, texInfo) {
+      var w = dims.size.w, h = w / texInfo.aspect;
+      var mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ map: texInfo.texture, side: THREE.DoubleSide })
+      );
+      mesh.position.y = h / 2;
+      return mesh;
+    }
+    /** กรอบพื้นที่บนพื้น บอกขนาดที่กินจริง (แนวลึก) ที่ป้ายภาพแบนอย่างเดียวสื่อไม่ได้ */
+    function buildFootprint(dims, colorHex) {
+      var g = new THREE.Group();
+      var fw = dims.footprint.w, fd = dims.footprint.d;
+      var pts = [
+        -fw / 2, .004, -fd / 2, fw / 2, .004, -fd / 2,
+         fw / 2, .004, -fd / 2, fw / 2, .004, fd / 2,
+         fw / 2, .004, fd / 2, -fw / 2, .004, fd / 2,
+        -fw / 2, .004, fd / 2, -fw / 2, .004, -fd / 2,
+      ];
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      g.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: colorHex })));
+      var fill = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
+      fill.rotation.x = -Math.PI / 2;
+      fill.position.y = 0.003;
+      g.add(fill);
+      return g;
+    }
+
+    function currentProduct() { return loadoutProducts[activeIndex] || loadoutProducts[0] || null; }
+
+    /** วางสินค้าที่ตำแหน่งของ reticle ปัจจุบัน — มุมจาก hit-test ใส่ที่ group ตรง ๆ (ใช้ได้ทั้งโมเดล 3 มิติจริง
+     *  และกล่องสำรอง ซึ่งควรตั้งตามมุมที่วาง) ส่วนป้ายภาพแบน (billboardFacing) จะหักมุม group ออกทุกเฟรม
+     *  ในลูป render เพื่อให้หันเข้าหากล้องเสมอโดยไม่ขึ้นกับมุมวางจริง */
+    function placeEntry(prod) {
+      var dims = DIMS.dimsFor(prod.id);
+      var group = new THREE.Group();
+      group.userData.isArItem = true;
+
+      var pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3();
+      reticle.matrix.decompose(pos, quat, scl);
+      var euler = new THREE.Euler().setFromQuaternion(quat, 'YXZ');
+      group.position.copy(pos);
+      group.rotation.y = euler.y;
+
+      var footprint = buildFootprint(dims, toneColor('main', dims.color));
+      group.add(footprint);
+      itemsGroup.add(group);
+
+      var entry = { group: group, billboard: null, billboardFacing: false, product: prod, dims: dims, buildToken: 0 };
+      placed.push(entry);
+      buildVisual(entry);
+      return entry;
+    }
+
+    /* สร้าง "ตัวสินค้า" ใส่ใน group ตามโหมดปัจจุบัน แล้วเก็บไว้ที่ entry.billboard
+       - โหมดปกติ: โมเดล .glb จริง → ป้ายภาพ → กล่อง (ไล่ fallback ตามที่โหลดได้)
+       - โหมดกล่อง (useBoxOnly): ข้ามไปใช้กล่องขนาดจริงเลย สำหรับชิ้นที่โมเดล AI ยังเพี้ยน
+       ใช้ buildToken กันเคส async: ถ้าสลับโหมด/ลบชิ้นระหว่างโมเดลยังโหลดไม่เสร็จ ผลเก่าที่กลับมาทีหลังจะถูกทิ้ง */
+    function buildVisual(entry) {
+      var token = (entry.buildToken = (entry.buildToken || 0) + 1);
+      var prod = entry.product, dims = entry.dims;
+
+      function attach(obj, facing) {
+        // ล้าสมัยแล้ว (สลับโหมด/ลบชิ้นไปก่อน obj จะพร้อม) → ทิ้ง ไม่เอาเข้าฉาก
+        if (entry.buildToken !== token || placed.indexOf(entry) === -1) { disposeGroup(obj); return; }
+        entry.billboard = obj;
+        entry.billboardFacing = facing;
+        entry.group.add(obj);
+      }
+
+      if (useBoxOnly) { attach(buildBoxModel(dims), false); return; }
+
+      loadGlbModel(prod, dims).then(function (obj) {
+        attach(obj, false);
+      }).catch(function () {
+        return loadProductTexture(prod, dims).then(function (info) {
+          attach(buildBillboard(dims, info), true);
+        });
+      }).catch(function () {
+        attach(buildBoxModel(dims), false);
+      });
+    }
+
+    /* เอาเฉพาะ "ตัวสินค้า" ออกจาก group (คง footprint ไว้) แล้วสร้างใหม่ตามโหมดที่เปลี่ยน */
+    function clearVisual(entry) {
+      if (!entry.billboard) return;
+      entry.group.remove(entry.billboard);
+      disposeGroup(entry.billboard);
+      entry.billboard = null;
+      entry.billboardFacing = false;
+    }
+    function rebuildAllVisuals() {
+      placed.forEach(function (entry) { clearVisual(entry); buildVisual(entry); });
+    }
+
+    function removeLast() {
+      var last = placed.pop();
+      if (!last) return;
+      itemsGroup.remove(last.group);
+      disposeGroup(last.group);
+      updateOverlayAfterPlace();
+    }
+    function clearAll() {
+      placed.forEach(function (it) { itemsGroup.remove(it.group); disposeGroup(it.group); });
+      placed = [];
+      carrying = null;
+      updateOverlayAfterPlace();
+    }
+    function rotateLast() {
+      var last = placed[placed.length - 1];
+      if (!last) return;
+      last.group.rotation.y += Math.PI / 4;
+    }
+
+    /* ---------------- หยิบ/ย้ายของที่วางไว้แล้ว ---------------- */
+
+    var raycaster = new THREE.Raycaster();
+    var tempMatrix = new THREE.Matrix4();
+    var carrying = null;
+
+    /** ยิงเรย์จากตำแหน่ง/ทิศทางที่คอนโทรลเลอร์ (จุดกึ่งกลางจอ) กำลังชี้อยู่ ไปหาสินค้าที่วางไว้แล้ว */
+    function pickEntryAtController() {
+      tempMatrix.identity().extractRotation(controller.matrixWorld);
+      raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+      raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+      var targets = placed.map(function (e) { return e.group; });
+      var hits = raycaster.intersectObjects(targets, true);
+      if (!hits.length) return null;
+      var o = hits[0].object;
+      while (o && !o.userData.isArItem) o = o.parent;
+      if (!o) return null;
+      return placed.find(function (e) { return e.group === o; }) || null;
+    }
+
+    function setHint(msg) {
+      if (!msg) return;
+      arHint.textContent = msg;
+      arHint.classList.remove('hide');
+      clearTimeout(setHint._t);
+      setHint._t = setTimeout(function () { arHint.classList.add('hide'); }, 2200);
+    }
+
+    function onSelect() {
+      if (carrying) {
+        carrying = null;
+        setHint('วางแล้ว ✓');
+        return;
+      }
+      var hitEntry = pickEntryAtController();
+      if (hitEntry) {
+        carrying = hitEntry;
+        setHint('กำลังถืออยู่ — แตะที่ใหม่อีกครั้งเพื่อวางลง');
+        return;
+      }
+      if (!reticle.visible) {
+        setHint('ยังไม่พบพื้น ลองส่องกล้องช้า ๆ ไปที่พื้นห้องที่มีแสงพอ');
+        return;
+      }
+      var prod = currentProduct();
+      if (!prod) return;
+      placeEntry(prod);
+      updateOverlayAfterPlace();
+    }
+
+    function render(timestamp, frame) {
+      if (frame) {
+        var refSpace = renderer.xr.getReferenceSpace();
+        var session = renderer.xr.getSession();
+
+        if (!hitTestSourceRequested) {
+          // ต้องขอ reference space แบบ 'viewer' แยกต่างหากก่อน ถึงจะขอ hit-test source ได้
+          // ทำครั้งเดียวตอนเริ่ม session แล้ว cache ไว้ใช้ทุกเฟรม
+          session.requestReferenceSpace('viewer').then(function (viewerSpace) {
+            session.requestHitTestSource({ space: viewerSpace }).then(function (source) {
+              hitTestSource = source;
+            });
+          }).catch(function () { /* บางอุปกรณ์ไม่รองรับ hit-test แม้จะผ่าน isSessionSupported */ });
+          session.addEventListener('end', function () {
+            hitTestSourceRequested = false;
+            hitTestSource = null;
+          });
+          hitTestSourceRequested = true;
+        }
+
+        if (hitTestSource) {
+          var results = frame.getHitTestResults(hitTestSource);
+          if (results.length) {
+            var pose = results[0].getPose(refSpace);
+            reticle.visible = true;
+            reticle.matrix.fromArray(pose.transform.matrix);
+          } else {
+            reticle.visible = false;
+          }
+        }
+
+        // ของที่กำลังถืออยู่ เกาะตามตำแหน่ง reticle ไปเรื่อย ๆ จนกว่าจะแตะวางอีกที
+        if (carrying && reticle.visible) {
+          var cp = new THREE.Vector3(), cq = new THREE.Quaternion(), cs = new THREE.Vector3();
+          reticle.matrix.decompose(cp, cq, cs);
+          carrying.group.position.copy(cp);
+        }
+      }
+
+      // ป้ายภาพแบน (ตอนยังไม่มีโมเดล .glb) หันเข้าหากล้องเสมอ — หักมุมหมุนของ group ออกก่อน
+      // เพราะ group อาจถูกหมุนจากปุ่ม "หมุน 45°" หรือมุม hit-test ตอนวาง ไม่งั้นป้ายจะหันเพี้ยนไปตามนั้นด้วย
+      // โมเดล 3 มิติจริง/กล่องสำรอง (billboardFacing = false) ไม่ต้องหันตามกล้อง อยู่นิ่งตามมุมที่วาง/หมุนไว้
+      placed.forEach(function (entry) {
+        if (!entry.billboard || !entry.billboardFacing) return;
+        var dx = camera.position.x - entry.group.position.x;
+        var dz = camera.position.z - entry.group.position.z;
+        entry.billboard.rotation.y = Math.atan2(dx, dz) - entry.group.rotation.y;
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    /* ---------------- overlay UI ระหว่างอยู่ใน AR ---------------- */
+
+    var arCount = document.getElementById('arCount');
+    var arHint = document.getElementById('arHint');
+    var arChips = document.getElementById('arChips');
+    var arUndo = document.getElementById('arUndo');
+    var arRotate = document.getElementById('arRotate');
+    var arClear = document.getElementById('arClear');
+    var arMode = document.getElementById('arMode');
+    var arExit = document.getElementById('arExit');
+
+    function renderChips() {
+      arChips.innerHTML = loadoutProducts.map(function (p, i) {
+        var im = imgOf(p);
+        return '<button type="button" class="ar-chip' + (i === activeIndex ? ' is-active' : '') + '" data-i="' + i + '">' +
+          '<img src="' + im.src + '" alt="">' + esc(p.name.length > 16 ? p.name.slice(0, 15) + '…' : p.name) + '</button>';
+      }).join('');
+    }
+    function updateOverlayAfterPlace() {
+      arCount.textContent = placed.length + ' ชิ้น';
+      arUndo.disabled = !placed.length;
+      arRotate.disabled = !placed.length;
+      arClear.disabled = !placed.length;
+      if (placed.length) arHint.classList.add('hide');
+    }
+    arChips.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-i]'); if (!b) return;
+      activeIndex = +b.dataset.i;
+      renderChips();
+    });
+    arUndo.addEventListener('click', removeLast);
+    arRotate.addEventListener('click', rotateLast);
+    arClear.addEventListener('click', clearAll);
+    arMode.addEventListener('click', function () {
+      useBoxOnly = !useBoxOnly;
+      // ป้ายบนปุ่ม = สิ่งที่จะได้เมื่อ "กดครั้งต่อไป" (สลับสถานะ)
+      arMode.textContent = useBoxOnly ? '🧊 โมเดลจริง' : '📦 กล่องขนาด';
+      setHint(useBoxOnly ? 'สลับเป็นกล่องขนาดจริงทุกชิ้นแล้ว' : 'สลับกลับเป็นโมเดลจริงแล้ว');
+      rebuildAllVisuals();
+    });
+    arExit.addEventListener('click', function () {
+      var session = renderer && renderer.xr.getSession();
+      if (session) session.end();
+    });
+
+    /* ---------------- เข้า / ออกจาก session ---------------- */
+
+    function onSessionEnded() {
+      overlayEl.classList.remove('live');
+      canvas.style.display = 'none';
+      landing.style.display = '';
+      renderer.setAnimationLoop(null);
+      clearAll();
+      arHint.classList.remove('hide');
+    }
+
+    btnEnter.addEventListener('click', function () {
+      if (arStatus !== 'ok') return;
+      loadoutProducts = PRODUCTS.filter(function (p) { return selected[p.id]; });
+      if (!loadoutProducts.length) return;
+      activeIndex = 0;
+
+      initThree();
+      renderChips();
+      updateOverlayAfterPlace();
+
+      navigator.xr.requestSession('immersive-ar', {
+        requiredFeatures: ['hit-test'],
+        optionalFeatures: ['dom-overlay'],
+        domOverlay: { root: overlayEl },
+      }).then(function (session) {
+        session.addEventListener('end', onSessionEnded);
+        renderer.xr.setReferenceSpaceType('local');
+        renderer.xr.setSession(session);
+        landing.style.display = 'none';
+        canvas.style.display = 'block';
+        overlayEl.classList.add('live');
+        renderer.setAnimationLoop(render);
+      }).catch(function (err) {
+        setStatus('🚫', 'เปิดโหมด AR ไม่สำเร็จ',
+          esc(err && err.message ? err.message : 'อาจถูกปฏิเสธสิทธิ์กล้อง หรืออุปกรณ์ไม่รองรับ hit-test'), false);
+      });
+    });
+  })();
+  </script>
+</body>
+</html>
