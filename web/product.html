@@ -29,8 +29,8 @@
     .qty button{width:40px;height:42px;border:0;background:var(--c-surface);font-size:18px;cursor:pointer;color:var(--c-ink)}
     .qty button:hover{background:var(--c-surface-2)}
     .qty span{min-width:44px;text-align:center;font-weight:600}
-    .buy-row{display:flex;gap:var(--space-3);margin-bottom:var(--space-5)}
-    .buy-row .btn{flex:1}
+    .buy-row{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-bottom:var(--space-5)}
+    .buy-row .btn{flex:1 1 140px}
     .seller-card{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4)}
     .seller-card .logo{width:52px;height:52px;border-radius:var(--radius-pill);object-fit:cover;flex:0 0 auto}
     .seller-card .sc-meta{flex:1;min-width:0}
@@ -161,6 +161,7 @@
         '      <button class="btn btn-accent btn-block" id="buyBtn">ซื้อเลย</button>' +
         // พาไปหน้าจัดห้องพร้อมวางสินค้าตัวนี้ให้เลย ลูกค้าจะได้เห็นทันทีว่าพอดีห้องไหม
         '      <a class="btn btn-outline btn-block" href="roomsim3d.html?add=' + encodeURIComponent(p.id) + '">📐 ลองวางในห้องของคุณ</a>' +
+        '      <a class="btn btn-outline btn-block" href="roomsim-ar.html?add=' + encodeURIComponent(p.id) + '">🥽 ลองด้วย AR</a>' +
         '    </div>' +
         '    <div class="card seller-card">' +
         '      <img class="logo" src="' + (seller ? seller.logo : '') + '" alt="' + esc(seller ? seller.name : '') + '">' +

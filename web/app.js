@@ -79,7 +79,15 @@
       var pri = p.images.find(function (i) { return i.isPrimary; });
       return (pri || p.images[0]).svgData;
     },
-    photoUrl: function (p) { var t = p && productPhotos[p.id]; return t ? UNS + t + UNS_Q : ''; },
+    // opts เอาไว้ขอรูปความละเอียดสูงกว่าค่าเริ่มต้น (เช่นหน้า AR ที่ขยายรูปนี้เป็นป้ายภาพขนาดจริง
+    // 600x450 เดิมพอสำหรับ thumbnail แต่ขยายใหญ่แล้วเบลอทันที) ไม่ใส่ opts ก็ได้พฤติกรรมเดิมทุกที่ที่เรียกอยู่แล้ว
+    photoUrl: function (p, opts) {
+      var t = p && productPhotos[p.id];
+      if (!t) return '';
+      if (!opts) return UNS + t + UNS_Q;
+      var w = opts.w || 600, h = opts.h || 450, q = opts.q || 80;
+      return UNS + t + '?w=' + w + '&h=' + h + '&fit=crop&q=' + q;
+    },
     /**
      * ภาพสำรองที่วาดจากขนาดจริงของสินค้า (tools/make-product-thumbs.py)
      *
